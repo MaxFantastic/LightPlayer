@@ -86,7 +86,7 @@ export const VideoView: React.FC = () => {
               >
                 <div className="media-card-art is-video">
                   {cover ? (
-                    <img src={cover} alt={item.title} />
+                    <img src={cover} alt={item.title} decoding="async" loading="lazy" />
                   ) : (
                     <Film size={32} style={{ color: 'var(--text-secondary)' }} />
                   )}

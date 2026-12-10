@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { ImagePlus, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
+import { extractImageThemeColors } from '../engine/colorExtractor';
 import { CustomBlendStyle, CustomPaletteConfig } from '../types';
 import { hexToHsv, hsvToHex, normalizeHex } from '../utils/colorMath';
+import { buildBackgroundUrl } from '../utils/format';
 
 interface SuperPalettePanelProps {
   value: CustomPaletteConfig;
@@ -10,7 +12,7 @@ interface SuperPalettePanelProps {
 
 type SlotKey = 'baseHex' | 'secondaryHex' | 'accentHex';
 
-const PRESETS: { name: string; config: CustomPaletteConfig }[] = [
+const PRESETS: { name: string; config: Omit<CustomPaletteConfig, 'imageBlur' | 'imageDim'> }[] = [
   {
     name: '极光蔚蓝',
     config: { baseHex: '#0d1526', secondaryHex: '#2563eb', accentHex: '#38bdf8', blendStyle: 'mesh', intensity: 72 },
@@ -51,6 +53,8 @@ const DEFAULT_CUSTOM: CustomPaletteConfig = {
   accentHex: '#3b82f6',
   blendStyle: 'mesh',
   intensity: 68,
+  imageBlur: 12,
+  imageDim: 42,
 };
 
 export const SuperPalettePanel: React.FC<SuperPalettePanelProps> = ({ value, onChange }) => {
@@ -58,19 +62,20 @@ export const SuperPalettePanel: React.FC<SuperPalettePanelProps> = ({ value, onC
   const activeHex = value[activeSlot];
   const [hsv, setHsv] = useState(() => hexToHsv(activeHex));
   const [hexDraft, setHexDraft] = useState(activeHex);
+  const [extracting, setExtracting] = useState(false);
 
   const svCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hueCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const draggingSvRef = useRef(false);
   const draggingHueRef = useRef(false);
 
-  // Sync HSV & draft when user switches active slot or clicks a preset
+  const bgImageUrl = buildBackgroundUrl(value.backgroundImageHash);
+
   useEffect(() => {
     setHsv(hexToHsv(activeHex));
     setHexDraft(activeHex);
   }, [activeHex, activeSlot]);
 
-  // Paint 2D Saturation-Brightness canvas for current Hue
   useEffect(() => {
     const canvas = svCanvasRef.current;
     if (!canvas) return;
@@ -94,7 +99,6 @@ export const SuperPalettePanel: React.FC<SuperPalettePanelProps> = ({ value, onC
     ctx.fillRect(0, 0, w, h);
   }, [hsv.h]);
 
-  // Paint horizontal rainbow Hue spectrum bar once
   useEffect(() => {
     const canvas = hueCanvasRef.current;
     if (!canvas) return;
@@ -153,6 +157,44 @@ export const SuperPalettePanel: React.FC<SuperPalettePanelProps> = ({ value, onC
       window.removeEventListener('pointerup', onUp);
     };
   });
+
+  const handleUploadImage = async () => {
+    const picked = await window.lightPlayer.pickBackgroundImage();
+    if (!picked) return;
+    const url = buildBackgroundUrl(picked.imageHash);
+    if (!url) return;
+
+    setExtracting(true);
+    try {
+      const extracted = await extractImageThemeColors(url);
+      onChange({
+        ...value,
+        blendStyle: 'image',
+        backgroundImageHash: picked.imageHash,
+        baseHex: extracted.baseHex,
+        secondaryHex: extracted.secondaryHex,
+        accentHex: extracted.accentHex,
+      });
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const handleReExtractFromImage = async () => {
+    if (!bgImageUrl) return;
+    setExtracting(true);
+    try {
+      const extracted = await extractImageThemeColors(bgImageUrl);
+      onChange({
+        ...value,
+        baseHex: extracted.baseHex,
+        secondaryHex: extracted.secondaryHex,
+        accentHex: extracted.accentHex,
+      });
+    } finally {
+      setExtracting(false);
+    }
+  };
 
   return (
     <div className="super-palette">
@@ -253,13 +295,14 @@ export const SuperPalettePanel: React.FC<SuperPalettePanelProps> = ({ value, onC
         {/* 3. Blend Mode + Intensity + Curated Presets */}
         <div className="palette-controls-col">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>混合风格</span>
-            <div className="segmented-control">
+            <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>背景模式</span>
+            <div className="segmented-control" style={{ flexWrap: 'wrap' }}>
               {(
                 [
                   { id: 'solid', label: '纯色' },
                   { id: 'gradient', label: '渐变' },
                   { id: 'mesh', label: '弥散流光' },
+                  { id: 'image', label: '图片背景' },
                 ] as { id: CustomBlendStyle; label: string }[]
               ).map((b) => (
                 <button
@@ -273,20 +316,22 @@ export const SuperPalettePanel: React.FC<SuperPalettePanelProps> = ({ value, onC
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-secondary)' }}>
-              <span>色彩氛围强度</span>
-              <span>{value.intensity}%</span>
+          {value.blendStyle !== 'image' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-secondary)' }}>
+                <span>色彩氛围强度</span>
+                <span>{value.intensity}%</span>
+              </div>
+              <input
+                type="range"
+                className="seek-slider"
+                min={10}
+                max={100}
+                value={value.intensity}
+                onChange={(e) => onChange({ ...value, intensity: Number(e.target.value) })}
+              />
             </div>
-            <input
-              type="range"
-              className="seek-slider"
-              min={10}
-              max={100}
-              value={value.intensity}
-              onChange={(e) => onChange({ ...value, intensity: Number(e.target.value) })}
-            />
-          </div>
+          )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>精选配色方案</span>
@@ -296,7 +341,12 @@ export const SuperPalettePanel: React.FC<SuperPalettePanelProps> = ({ value, onC
                   key={preset.name}
                   className="palette-preset-chip"
                   title={preset.name}
-                  onClick={() => onChange(preset.config)}
+                  onClick={() =>
+                    onChange({
+                      ...value,
+                      ...preset.config,
+                    })
+                  }
                 >
                   <span
                     className="palette-preset-swatch"
@@ -310,6 +360,94 @@ export const SuperPalettePanel: React.FC<SuperPalettePanelProps> = ({ value, onC
             </div>
           </div>
         </div>
+      </div>
+
+      {/* 4. Custom Wallpaper Upload + Auto Dominant Color Extraction */}
+      <div className="palette-image-box">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>自定义图片背景 · 主色调自动适配</div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+              上传喜欢的壁纸或专辑图作为背景，自动提取主色调同步给按钮、进度条和明暗对比度
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              className="glass-button glass-button-primary"
+              disabled={extracting}
+              onClick={() => void handleUploadImage()}
+            >
+              <ImagePlus size={14} />
+              <span>{bgImageUrl ? '更换背景图片' : '上传背景图片'}</span>
+            </button>
+
+            {bgImageUrl && (
+              <>
+                <button
+                  className="glass-button"
+                  disabled={extracting}
+                  title="重新从当前图片提取主色调"
+                  onClick={() => void handleReExtractFromImage()}
+                >
+                  <Sparkles size={14} />
+                  <span>提取主色调</span>
+                </button>
+                <button
+                  className="icon-btn"
+                  title="清除自定义图片"
+                  onClick={() =>
+                    onChange({
+                      ...value,
+                      backgroundImageHash: undefined,
+                      blendStyle: 'mesh',
+                    })
+                  }
+                >
+                  <Trash2 size={14} />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {bgImageUrl && (
+          <div className="palette-image-preview-row">
+            <img src={bgImageUrl} alt="自定义背景预览" className="palette-image-thumb" />
+
+            <div style={{ flex: 1, minWidth: 200, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-secondary)' }}>
+                  <span>背景模糊度</span>
+                  <span>{value.imageBlur ?? 12} px</span>
+                </div>
+                <input
+                  type="range"
+                  className="seek-slider"
+                  min={0}
+                  max={36}
+                  value={value.imageBlur ?? 12}
+                  onChange={(e) => onChange({ ...value, imageBlur: Number(e.target.value) })}
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-secondary)' }}>
+                  <span>遮罩深浅度（保障文字清晰）</span>
+                  <span>{value.imageDim ?? 42}%</span>
+                </div>
+                <input
+                  type="range"
+                  className="seek-slider"
+                  min={15}
+                  max={80}
+                  value={value.imageDim ?? 42}
+                  onChange={(e) => onChange({ ...value, imageDim: Number(e.target.value) })}
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

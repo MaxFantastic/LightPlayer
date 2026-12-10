@@ -19,6 +19,8 @@ const MIME_MAP: Record<string, string> = {
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.bmp': 'image/bmp',
+  '.avif': 'image/avif',
 };
 
 export function registerMediaScheme(): void {
@@ -82,22 +84,24 @@ export function setupMediaProtocol(params: {
   getAllowedRoots: () => string[];
   getTempAllowedPaths: () => Set<string>;
   getCoverDir: () => string;
+  getBackgroundsDir: () => string;
 }): void {
-  const { getAllowedRoots, getTempAllowedPaths, getCoverDir } = params;
+  const { getAllowedRoots, getTempAllowedPaths, getCoverDir, getBackgroundsDir } = params;
 
   protocol.handle('lp-media', async (request) => {
     try {
       const url = new URL(request.url);
 
-      if (url.hostname === 'cover') {
+      if (url.hostname === 'cover' || url.hostname === 'bg') {
+        const baseDir = url.hostname === 'bg' ? getBackgroundsDir() : getCoverDir();
         const fileName = path.basename(decodeURIComponent(url.pathname));
-        const coverPath = path.join(getCoverDir(), fileName);
-        if (!isPathInside(getCoverDir(), coverPath) || !fs.existsSync(coverPath)) {
-          return new Response('Cover not found', { status: 404 });
+        const assetPath = path.join(baseDir, fileName);
+        if (!isPathInside(baseDir, assetPath) || !fs.existsSync(assetPath)) {
+          return new Response('Asset not found', { status: 404 });
         }
-        const stat = fs.statSync(coverPath);
-        const ext = path.extname(coverPath).toLowerCase();
-        return new Response(createSafeNodeWebStream(coverPath), {
+        const stat = fs.statSync(assetPath);
+        const ext = path.extname(assetPath).toLowerCase();
+        return new Response(createSafeNodeWebStream(assetPath), {
           status: 200,
           headers: {
             'Content-Type': MIME_MAP[ext] ?? 'image/jpeg',

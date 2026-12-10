@@ -35,6 +35,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     accentHex: '#3b82f6',
     blendStyle: 'mesh',
     intensity: 68,
+    imageBlur: 12,
+    imageDim: 42,
   },
   libraryRoots: [],
   sidebarCollapsed: false,
@@ -59,6 +61,7 @@ export const DEFAULT_PLAYBACK_STATE: PlaybackPersistedState = {
 export class StoreService {
   private readonly dataDir: string;
   private readonly coverCacheDir: string;
+  private readonly backgroundsDir: string;
   private readonly settingsPath: string;
   private readonly libraryIndexPath: string;
   private readonly playlistsPath: string;
@@ -68,6 +71,7 @@ export class StoreService {
     this.dataDir = path.join(userDataDir, 'data');
     // Keep away from Chromium's own userData/Cache directory on case-insensitive Windows FS
     this.coverCacheDir = path.join(userDataDir, 'lp-assets', 'covers');
+    this.backgroundsDir = path.join(userDataDir, 'lp-assets', 'backgrounds');
     this.settingsPath = path.join(this.dataDir, 'settings.json');
     this.libraryIndexPath = path.join(this.dataDir, 'library-index.json');
     this.playlistsPath = path.join(this.dataDir, 'playlists.json');
@@ -75,10 +79,15 @@ export class StoreService {
 
     fs.mkdirSync(this.dataDir, { recursive: true });
     fs.mkdirSync(this.coverCacheDir, { recursive: true });
+    fs.mkdirSync(this.backgroundsDir, { recursive: true });
   }
 
   getCoverCacheDir(): string {
     return this.coverCacheDir;
+  }
+
+  getBackgroundsDir(): string {
+    return this.backgroundsDir;
   }
 
   private readJsonSafe<T>(filePath: string, fallback: T): T {
@@ -236,6 +245,21 @@ export class StoreService {
     });
     if (changed) {
       this.saveLibraryTracks(nextTracks);
+    }
+    return fileName;
+  }
+
+  saveBackgroundImageFromFile(sourcePath: string): string {
+    const resolved = path.resolve(sourcePath);
+    const buf = fs.readFileSync(resolved);
+    const hash = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 20);
+    const rawExt = path.extname(resolved).toLowerCase();
+    const ext = ['.jpg', '.jpeg', '.png', '.webp', '.bmp', '.avif'].includes(rawExt) ? rawExt : '.jpg';
+    const fileName = `${hash}${ext}`;
+    fs.mkdirSync(this.backgroundsDir, { recursive: true });
+    const outPath = path.join(this.backgroundsDir, fileName);
+    if (!fs.existsSync(outPath)) {
+      fs.writeFileSync(outPath, buf);
     }
     return fileName;
   }

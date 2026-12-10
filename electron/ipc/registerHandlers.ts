@@ -133,6 +133,20 @@ export function registerIpcHandlers(params: {
     return loadSubtitleFromFile(path.resolve(res.filePaths[0]));
   });
 
+  ipcMain.handle('dialog:pickBackgroundImage', async () => {
+    const win = getMainWindow();
+    const res = await dialog.showOpenDialog(win ?? undefined!, {
+      title: '选择自定义背景图片',
+      properties: ['openFile'],
+      filters: [
+        { name: '图片文件', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'avif'] },
+      ],
+    });
+    if (res.canceled || res.filePaths.length === 0) return null;
+    const imageHash = store.saveBackgroundImageFromFile(res.filePaths[0]);
+    return { imageHash };
+  });
+
   ipcMain.handle('shell:revealInExplorer', async (_evt, targetPath: string) => {
     const resolved = path.resolve(targetPath);
     if (!fs.existsSync(resolved)) return false;

@@ -18,23 +18,26 @@
 
 .glass-card {
   position: relative;
+  /* Translucent optical-tinted card without heavy per-card backdrop-filter for 120fps scrolling */
   background: var(--glass-surface);
-  backdrop-filter: blur(calc(var(--glass-blur) * 0.65)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 0.65)) saturate(var(--glass-saturate));
   border-radius: var(--radius-card);
   border: 1px solid var(--glass-border-side);
   border-top-color: var(--glass-border-top);
-  box-shadow: var(--glass-inner-glow);
+  box-shadow: var(--glass-inner-glow), 0 4px 16px rgba(0, 0, 0, 0.12);
   transition:
-    background-color 170ms ease,
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 200ms ease,
-    border-color 170ms ease;
+    background-color 150ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    border-color 150ms ease;
+}
+
+.glass-card-interactive {
+  will-change: transform;
 }
 
 .glass-card-interactive:hover {
   background: var(--glass-surface-hover);
-  transform: translateY(-2px);
+  transform: translate3d(0, -2px, 0);
 }
 
 .glass-badge {

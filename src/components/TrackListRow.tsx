@@ -32,7 +32,7 @@ export const TrackListRow: React.FC<TrackListRowProps> = ({
 
       <div className="track-thumb">
         {coverUrl ? (
-          <img src={coverUrl} alt="" />
+          <img src={coverUrl} alt="" decoding="async" loading="lazy" />
         ) : item.kind === 'video' ? (
           <Film size={16} />
         ) : (

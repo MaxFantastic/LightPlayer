@@ -99,7 +99,7 @@ export const RecentView: React.FC = () => {
                   >
                     <div className="media-card-art is-video">
                       {cover ? (
-                        <img src={cover} alt={item.title} />
+                        <img src={cover} alt={item.title} decoding="async" loading="lazy" />
                       ) : (
                         <Film size={28} style={{ color: 'var(--text-secondary)' }} />
                       )}
@@ -138,7 +138,7 @@ export const RecentView: React.FC = () => {
                   >
                     <div className="media-card-art">
                       {cover ? (
-                        <img src={cover} alt={item.title} />
+                        <img src={cover} alt={item.title} decoding="async" loading="lazy" />
                       ) : item.kind === 'video' ? (
                         <Film size={32} style={{ color: 'var(--text-secondary)' }} />
                       ) : (

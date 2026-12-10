@@ -37,6 +37,8 @@ export const lightPlayerApi = {
   addFolder: (): Promise<LibrarySnapshot | null> => ipcRenderer.invoke('dialog:addFolder'),
   pickLyricsFile: (): Promise<string | null> => ipcRenderer.invoke('dialog:pickLyrics'),
   pickSubtitleFile: (): Promise<SubtitleResult | null> => ipcRenderer.invoke('dialog:pickSubtitle'),
+  pickBackgroundImage: (): Promise<{ imageHash: string } | null> =>
+    ipcRenderer.invoke('dialog:pickBackgroundImage'),
   revealInExplorer: (targetPath: string): Promise<boolean> =>
     ipcRenderer.invoke('shell:revealInExplorer', targetPath),
 

@@ -244,7 +244,7 @@ export const HomeView: React.FC = () => {
                   >
                     <span className="home-row-idx">{idx + 1}</span>
                     <div className="track-thumb" style={{ width: 36, height: 36 }}>
-                      {cover ? <img src={cover} alt="" /> : <Music size={15} />}
+                      {cover ? <img src={cover} alt="" decoding="async" loading="lazy" /> : <Music size={15} />}
                     </div>
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div className="track-title">{item.title}</div>
@@ -292,7 +292,7 @@ export const HomeView: React.FC = () => {
                 >
                   <div className="media-card-art is-video">
                     {cover ? (
-                      <img src={cover} alt={item.title} />
+                      <img src={cover} alt={item.title} decoding="async" loading="lazy" />
                     ) : (
                       <Film size={30} style={{ color: 'var(--text-secondary)' }} />
                     )}
@@ -350,7 +350,7 @@ export const HomeView: React.FC = () => {
                 >
                   <div className="media-card-art">
                     {cover ? (
-                      <img src={cover} alt={item.title} />
+                      <img src={cover} alt={item.title} decoding="async" loading="lazy" />
                     ) : item.kind === 'video' ? (
                       <Film size={30} style={{ color: 'var(--text-secondary)' }} />
                     ) : (

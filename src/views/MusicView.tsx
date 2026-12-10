@@ -186,7 +186,7 @@ export const MusicView: React.FC = () => {
                 onClick={() => setSelectedGroup(alb.name)}
               >
                 <div className="media-card-art">
-                  {cover ? <img src={cover} alt={alb.name} /> : <Disc3 size={34} style={{ color: 'var(--text-secondary)' }} />}
+                  {cover ? <img src={cover} alt={alb.name} decoding="async" loading="lazy" /> : <Disc3 size={34} style={{ color: 'var(--text-secondary)' }} />}
                   <div
                     className="card-play-badge"
                     onClick={(e) => {
@@ -216,7 +216,7 @@ export const MusicView: React.FC = () => {
                 onClick={() => setSelectedGroup(art.name)}
               >
                 <div className="media-card-art" style={{ borderRadius: '50%' }}>
-                  {cover ? <img src={cover} alt={art.name} /> : <Music size={34} style={{ color: 'var(--text-secondary)' }} />}
+                  {cover ? <img src={cover} alt={art.name} decoding="async" loading="lazy" /> : <Music size={34} style={{ color: 'var(--text-secondary)' }} />}
                   <div
                     className="card-play-badge"
                     onClick={(e) => {

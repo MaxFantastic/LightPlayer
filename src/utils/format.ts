@@ -30,3 +30,8 @@ export function buildCoverUrl(coverHash?: string): string | null {
   if (!coverHash) return null;
   return `lp-media://cover/${encodeURIComponent(coverHash)}`;
 }
+
+export function buildBackgroundUrl(imageHash?: string): string | null {
+  if (!imageHash) return null;
+  return `lp-media://bg/${encodeURIComponent(imageHash)}`;
+}

@@ -5,7 +5,7 @@ export type GlassMode = 'liquid' | 'lite';
 export type RepeatMode = 'off' | 'all' | 'one';
 export type BackgroundMode = 'solid' | 'gemini-mesh' | 'custom-palette';
 export type GeminiColorSource = 'gemini' | 'cover';
-export type CustomBlendStyle = 'solid' | 'gradient' | 'mesh';
+export type CustomBlendStyle = 'solid' | 'gradient' | 'mesh' | 'image';
 
 export interface CustomPaletteConfig {
   baseHex: string;
@@ -13,6 +13,9 @@ export interface CustomPaletteConfig {
   accentHex: string;
   blendStyle: CustomBlendStyle;
   intensity: number;
+  backgroundImageHash?: string;
+  imageBlur: number;
+  imageDim: number;
 }
 
 export interface LibraryRoot {

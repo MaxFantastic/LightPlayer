@@ -54,9 +54,9 @@ body,
 .ambient-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(110px);
+  filter: blur(64px);
   opacity: 0.48;
-  transition: background-color 1200ms ease;
+  transition: background-color 900ms ease;
   will-change: transform;
 }
 
@@ -93,7 +93,7 @@ body,
 
 [data-glass='lite'] .ambient-orb {
   animation: none;
-  filter: blur(80px);
+  filter: blur(44px);
 }
 
 @keyframes orbFloatA {
@@ -1361,64 +1361,90 @@ body,
 }
 
 .ambient-backdrop.is-gemini-chromatic {
-  background: #070a14;
+  background: #080a12;
 }
 
 [data-theme='light'] .ambient-backdrop.is-gemini-chromatic {
-  background: #f1f5fe;
+  background: #f4f6fc;
+}
+
+.gemini-mesh-layer {
+  position: absolute;
+  inset: -8%;
+  filter: blur(52px);
+  will-change: transform, filter;
+  animation: geminiSpectrumCycle 32s linear infinite;
 }
 
 .gemini-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(115px);
-  opacity: 0.58;
+  opacity: 0.66;
   will-change: transform;
 }
 
 [data-theme='light'] .gemini-orb {
-  opacity: 0.42;
+  opacity: 0.46;
 }
 
 .gemini-orb-1 {
-  width: 56vw;
-  height: 56vw;
-  top: -22vw;
-  left: -12vw;
-  background: radial-gradient(circle, rgba(66, 133, 244, 0.85), transparent 68%);
+  width: 52vw;
+  height: 52vw;
+  top: -16vw;
+  left: -8vw;
+  background: radial-gradient(circle, rgba(66, 133, 244, 0.88) 0%, rgba(66, 133, 244, 0) 68%);
   animation: geminiDriftA 18s ease-in-out infinite alternate;
 }
 
 .gemini-orb-2 {
-  width: 50vw;
-  height: 50vw;
-  top: -12vw;
-  right: -12vw;
-  background: radial-gradient(circle, rgba(168, 85, 247, 0.78), transparent 68%);
-  animation: geminiDriftB 22s ease-in-out infinite alternate;
+  width: 48vw;
+  height: 48vw;
+  top: -10vw;
+  right: -10vw;
+  background: radial-gradient(circle, rgba(255, 92, 112, 0.84) 0%, rgba(255, 92, 112, 0) 68%);
+  animation: geminiDriftB 21s ease-in-out infinite alternate;
 }
 
 .gemini-orb-3 {
-  width: 48vw;
-  height: 48vw;
-  bottom: -22vw;
-  left: 18vw;
-  background: radial-gradient(circle, rgba(34, 211, 238, 0.65), transparent 68%);
-  animation: geminiDriftC 24s ease-in-out infinite alternate;
+  width: 44vw;
+  height: 44vw;
+  bottom: -16vw;
+  left: 10vw;
+  background: radial-gradient(circle, rgba(255, 188, 46, 0.78) 0%, rgba(255, 188, 46, 0) 68%);
+  animation: geminiDriftC 23s ease-in-out infinite alternate;
 }
 
 .gemini-orb-4 {
-  width: 40vw;
-  height: 40vw;
+  width: 46vw;
+  height: 46vw;
   bottom: -14vw;
-  right: 8vw;
-  background: radial-gradient(circle, rgba(244, 114, 182, 0.56), transparent 68%);
-  animation: geminiDriftD 20s ease-in-out infinite alternate;
+  right: 4vw;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.8) 0%, rgba(168, 85, 247, 0) 68%);
+  animation: geminiDriftD 19s ease-in-out infinite alternate;
 }
 
+.gemini-orb-5 {
+  width: 38vw;
+  height: 38vw;
+  top: 26%;
+  left: 34%;
+  background: radial-gradient(circle, rgba(34, 211, 166, 0.72) 0%, rgba(34, 211, 166, 0) 70%);
+  animation: geminiDriftE 25s ease-in-out infinite alternate;
+}
+
+[data-glass='lite'] .gemini-mesh-layer,
 [data-glass='lite'] .gemini-orb {
   animation: none;
-  filter: blur(85px);
+}
+
+[data-glass='lite'] .gemini-mesh-layer {
+  filter: blur(40px);
+}
+
+@keyframes geminiSpectrumCycle {
+  0% { filter: blur(52px) hue-rotate(0deg); }
+  50% { filter: blur(52px) hue-rotate(180deg); }
+  100% { filter: blur(52px) hue-rotate(360deg); }
 }
 
 @keyframes geminiDriftA {
@@ -1439,6 +1465,65 @@ body,
 @keyframes geminiDriftD {
   0% { transform: translate3d(0, 0, 0) scale(1); }
   100% { transform: translate3d(-7vw, -5vh, 0) scale(1.1); }
+}
+
+@keyframes geminiDriftE {
+  0% { transform: translate3d(0, 0, 0) scale(0.94); }
+  100% { transform: translate3d(-6vw, 5vh, 0) scale(1.12); }
+}
+
+/* Custom Uploaded Wallpaper Background */
+.custom-bg-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: filter 260ms ease, transform 260ms ease;
+}
+
+.custom-bg-scrim {
+  position: absolute;
+  inset: 0;
+  transition: background 260ms ease;
+}
+
+/* Silky GPU View & Drawer Transitions */
+.view-transition-host {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  animation: viewEnter 190ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+@keyframes viewEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.queue-drawer {
+  animation: drawerEnter 210ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+@keyframes drawerEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 /* --- Independent Home Dashboard --- */
@@ -1829,5 +1914,29 @@ body,
   height: 16px;
   border-radius: 4px;
   border: 1px solid rgba(255, 255, 255, 0.3);
+  flex-shrink: 0;
+}
+
+.palette-image-box {
+  padding-top: 12px;
+  border-top: 1px solid var(--glass-border-side);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.palette-image-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.palette-image-thumb {
+  width: 160px;
+  height: 92px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--glass-border-side);
   flex-shrink: 0;
 }

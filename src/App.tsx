@@ -96,7 +96,9 @@ const AppContent: React.FC = () => {
         {!isVideoImmersive && <Sidebar />}
 
         <main className={`main-stage${isVideoImmersive ? ' is-immersive' : ''}`}>
-          {renderView()}
+          <div key={activeView} className="view-transition-host">
+            {renderView()}
+          </div>
           <MiniPipOverlay />
           <QueueDrawer />
         </main>

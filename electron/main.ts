@@ -440,6 +440,7 @@ app.whenReady().then(() => {
     getAllowedRoots: () => storeService!.getSettings().libraryRoots.map((r) => r.path),
     getTempAllowedPaths: () => tempAllowedPaths,
     getCoverDir: () => storeService!.getCoverCacheDir(),
+    getBackgroundsDir: () => storeService!.getBackgroundsDir(),
   });
 
   registerIpcHandlers({

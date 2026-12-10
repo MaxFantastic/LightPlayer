@@ -134,6 +134,8 @@ const DEFAULT_SETTINGS_INIT: AppSettings = {
     accentHex: '#3b82f6',
     blendStyle: 'mesh',
     intensity: 68,
+    imageBlur: 12,
+    imageDim: 42,
   },
   libraryRoots: [],
   sidebarCollapsed: false,
@@ -229,7 +231,13 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const applyTheme = () => {
       let resolved: 'dark' | 'light' = 'dark';
       if (settings.backgroundMode === 'custom-palette') {
-        resolved = getRelativeLuminance(settings.customPalette.baseHex) > 0.54 ? 'light' : 'dark';
+        const cp = settings.customPalette;
+        if (cp.blendStyle === 'image' && cp.backgroundImageHash) {
+          const dim = cp.imageDim ?? 42;
+          resolved = getRelativeLuminance(cp.baseHex) > 0.56 && dim < 45 ? 'light' : 'dark';
+        } else {
+          resolved = getRelativeLuminance(cp.baseHex) > 0.54 ? 'light' : 'dark';
+        }
       } else {
         resolved =
           settings.theme === 'system'
