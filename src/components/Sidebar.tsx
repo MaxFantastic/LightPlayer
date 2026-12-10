@@ -48,7 +48,7 @@ export const Sidebar: React.FC = () => {
   };
 
   return (
-    <aside className={`sidebar glass-shell${collapsed ? ' is-collapsed' : ''}`}>
+    <aside className={`sidebar${collapsed ? ' is-collapsed' : ''}`}>
       {!collapsed && (
         <div className="search-box">
           <Search size={15} className="search-icon" />

@@ -98,33 +98,35 @@ export const MusicView: React.FC = () => {
       </div>
 
       <div className="tabs-row">
-        <button
-          className={`tab-pill${tab === 'songs' ? ' is-active' : ''}`}
-          onClick={() => {
-            setTab('songs');
-            setSelectedGroup(null);
-          }}
-        >
-          全部歌曲
-        </button>
-        <button
-          className={`tab-pill${tab === 'albums' ? ' is-active' : ''}`}
-          onClick={() => {
-            setTab('albums');
-            setSelectedGroup(null);
-          }}
-        >
-          专辑 ({albums.length})
-        </button>
-        <button
-          className={`tab-pill${tab === 'artists' ? ' is-active' : ''}`}
-          onClick={() => {
-            setTab('artists');
-            setSelectedGroup(null);
-          }}
-        >
-          歌手 ({artists.length})
-        </button>
+        <div className="segmented-control">
+          <button
+            className={`segment-btn${tab === 'songs' ? ' is-active' : ''}`}
+            onClick={() => {
+              setTab('songs');
+              setSelectedGroup(null);
+            }}
+          >
+            全部歌曲
+          </button>
+          <button
+            className={`segment-btn${tab === 'albums' ? ' is-active' : ''}`}
+            onClick={() => {
+              setTab('albums');
+              setSelectedGroup(null);
+            }}
+          >
+            专辑 ({albums.length})
+          </button>
+          <button
+            className={`segment-btn${tab === 'artists' ? ' is-active' : ''}`}
+            onClick={() => {
+              setTab('artists');
+              setSelectedGroup(null);
+            }}
+          >
+            歌手 ({artists.length})
+          </button>
+        </div>
       </div>
 
       {audioTracks.length === 0 ? (

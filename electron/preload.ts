@@ -82,6 +82,14 @@ export const lightPlayerApi = {
     ipcRenderer.on('window:stateChange', handler);
     return () => ipcRenderer.removeListener('window:stateChange', handler);
   },
+  onCompactStateChange: (
+    cb: (state: { compact: boolean }) => void,
+  ): (() => void) => {
+    const handler = (_evt: Electron.IpcRendererEvent, state: { compact: boolean }) =>
+      cb(state);
+    ipcRenderer.on('window:compactChange', handler);
+    return () => ipcRenderer.removeListener('window:compactChange', handler);
+  },
 };
 
 export type LightPlayerAPI = typeof lightPlayerApi;

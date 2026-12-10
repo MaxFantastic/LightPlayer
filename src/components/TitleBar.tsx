@@ -58,7 +58,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
         </div>
 
         {scanProgress.scanning && (
-          <span className="glass-pill" style={{ padding: '3px 10px', fontSize: 11.5, color: 'var(--text-secondary)' }}>
+          <span className="glass-badge" style={{ fontSize: 11.5 }}>
             正在扫描 {scanProgress.processed}/{scanProgress.total || '...'}
           </span>
         )}

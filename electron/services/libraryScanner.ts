@@ -64,6 +64,7 @@ function getImageExt(mime?: string): string {
 }
 
 function cacheCoverBuffer(buf: Buffer, mime: string | undefined, coverCacheDir: string): string {
+  fs.mkdirSync(coverCacheDir, { recursive: true });
   const hash = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 20);
   const ext = getImageExt(mime);
   const fileName = `${hash}${ext}`;

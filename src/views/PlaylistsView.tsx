@@ -65,41 +65,41 @@ export const PlaylistsView: React.FC = () => {
         </form>
       </div>
 
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
-        <button
-          className={`tab-pill${selectedId === 'favorites' ? ' is-active' : ''}`}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-          onClick={() => setSelectedId('favorites')}
-        >
-          <Heart size={14} />
-          <span>我的收藏 ({favoriteItems.length})</span>
-        </button>
+      <div className="tabs-row">
+        <div className="segmented-control" style={{ flexWrap: 'wrap' }}>
+          <button
+            className={`segment-btn${selectedId === 'favorites' ? ' is-active' : ''}`}
+            onClick={() => setSelectedId('favorites')}
+          >
+            <Heart size={13} />
+            <span>我的收藏 ({favoriteItems.length})</span>
+          </button>
 
-        {playlists.map((pl) => (
-          <div key={pl.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-            <button
-              className={`tab-pill${selectedId === pl.id ? ' is-active' : ''}`}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-              onClick={() => setSelectedId(pl.id)}
-            >
-              <ListMusic size={14} />
-              <span>
-                {pl.name} ({pl.itemIds.length})
-              </span>
-            </button>
-            <button
-              className="icon-btn"
-              style={{ width: 26, height: 26 }}
-              title="删除列表"
-              onClick={() => {
-                deletePlaylist(pl.id);
-                if (selectedId === pl.id) setSelectedId('favorites');
-              }}
-            >
-              <Trash2 size={13} />
-            </button>
-          </div>
-        ))}
+          {playlists.map((pl) => (
+            <div key={pl.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+              <button
+                className={`segment-btn${selectedId === pl.id ? ' is-active' : ''}`}
+                onClick={() => setSelectedId(pl.id)}
+              >
+                <ListMusic size={13} />
+                <span>
+                  {pl.name} ({pl.itemIds.length})
+                </span>
+              </button>
+              <button
+                className="icon-btn"
+                style={{ width: 26, height: 26 }}
+                title="删除列表"
+                onClick={() => {
+                  deletePlaylist(pl.id);
+                  if (selectedId === pl.id) setSelectedId('favorites');
+                }}
+              >
+                <Trash2 size={12} />
+              </button>
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="glass-card" style={{ padding: '14px 16px', marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>

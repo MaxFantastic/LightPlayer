@@ -83,7 +83,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
     <div
       className={`transport-wrap${overlay ? ' is-overlay' : ''}${autoHidden ? ' is-auto-hidden' : ''}`}
     >
-      <footer className="transport-bar glass-shell">
+      <footer className="transport-bar">
         {/* Left: Cover + Title + Mini Lyric + Heart */}
         <div className="transport-left">
           <div

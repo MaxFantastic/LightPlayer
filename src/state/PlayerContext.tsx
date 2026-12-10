@@ -55,6 +55,7 @@ interface PlayerContextValue {
   currentTrack: MediaItem | null;
   isPlaying: boolean;
   currentTime: number;
+  getPreciseTimeSec: () => number;
   duration: number;
   playbackRate: number;
   playbackError: string | null;
@@ -230,6 +231,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     let unsubScan: (() => void) | undefined;
     let unsubWin: (() => void) | undefined;
+    let unsubCompact: (() => void) | undefined;
 
     const init = async () => {
       const [bundle, snapshot, stats, winState] = await Promise.all([
@@ -268,6 +270,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     unsubWin = window.lightPlayer.onWindowStateChange((s) => {
       setIsMaximized(s.isMaximized);
     });
+    unsubCompact = window.lightPlayer.onCompactStateChange((s) => {
+      setCompactMode(s.compact);
+    });
 
     const onFullscreenChange = () => {
       setIsFullscreen(Boolean(document.fullscreenElement));
@@ -277,6 +282,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => {
       unsubScan?.();
       unsubWin?.();
+      unsubCompact?.();
       document.removeEventListener('fullscreenchange', onFullscreenChange);
       engine.destroy();
     };
@@ -806,6 +812,17 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   }, [compactMode, currentTrack?.kind]);
 
+  useEffect(() => {
+    if (!compactMode) return;
+    void window.lightPlayer.windowControl({
+      type: 'setCompactMode',
+      enabled: true,
+      kind: currentTrack?.kind ?? 'audio',
+    });
+  }, [compactMode, currentTrack?.kind]);
+
+  const getPreciseTimeSec = useCallback(() => engine.getCurrentTime(), [engine]);
+
   const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
       void document.documentElement.requestFullscreen();
@@ -955,6 +972,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     currentTrack,
     isPlaying,
     currentTime,
+    getPreciseTimeSec,
     duration,
     playbackRate,
     playbackError,

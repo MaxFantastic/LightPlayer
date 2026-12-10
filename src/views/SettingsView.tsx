@@ -36,11 +36,11 @@ export const SettingsView: React.FC = () => {
               <div style={{ fontSize: 13.5, fontWeight: 500 }}>主题模式</div>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>深色模式更能凸显液态玻璃与动态氛围光晕</div>
             </div>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div className="segmented-control">
               {(['dark', 'light', 'system'] as ThemeMode[]).map((t) => (
                 <button
                   key={t}
-                  className={`tab-pill${settings.theme === t ? ' is-active' : ''}`}
+                  className={`segment-btn${settings.theme === t ? ' is-active' : ''}`}
                   onClick={() => void updateSettings({ theme: t })}
                 >
                   {t === 'dark' ? '深色' : t === 'light' ? '浅色' : '跟随系统'}
@@ -54,11 +54,11 @@ export const SettingsView: React.FC = () => {
               <div style={{ fontSize: 13.5, fontWeight: 500 }}>玻璃渲染模式</div>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>如果设备核显感到卡顿，可切换到轻量玻璃模式</div>
             </div>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div className="segmented-control">
               {(['liquid', 'lite'] as GlassMode[]).map((g) => (
                 <button
                   key={g}
-                  className={`tab-pill${settings.glassMode === g ? ' is-active' : ''}`}
+                  className={`segment-btn${settings.glassMode === g ? ' is-active' : ''}`}
                   onClick={() => void updateSettings({ glassMode: g })}
                 >
                   {g === 'liquid' ? '标准 Liquid Glass' : '轻量省性能'}
@@ -72,12 +72,20 @@ export const SettingsView: React.FC = () => {
               <div style={{ fontSize: 13.5, fontWeight: 500 }}>底栏单行实时歌词</div>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>在浏览列表页时于底部控台显示当前演唱歌词</div>
             </div>
-            <button
-              className={`tab-pill${settings.showMiniLyricsInBar ? ' is-active' : ''}`}
-              onClick={() => void updateSettings({ showMiniLyricsInBar: !settings.showMiniLyricsInBar })}
-            >
-              {settings.showMiniLyricsInBar ? '已开启' : '已关闭'}
-            </button>
+            <div className="segmented-control">
+              <button
+                className={`segment-btn${settings.showMiniLyricsInBar ? ' is-active' : ''}`}
+                onClick={() => void updateSettings({ showMiniLyricsInBar: true })}
+              >
+                开启
+              </button>
+              <button
+                className={`segment-btn${!settings.showMiniLyricsInBar ? ' is-active' : ''}`}
+                onClick={() => void updateSettings({ showMiniLyricsInBar: false })}
+              >
+                关闭
+              </button>
+            </div>
           </div>
         </section>
 

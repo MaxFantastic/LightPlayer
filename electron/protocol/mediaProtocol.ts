@@ -102,6 +102,7 @@ export function setupMediaProtocol(params: {
           headers: {
             'Content-Type': MIME_MAP[ext] ?? 'image/jpeg',
             'Content-Length': String(stat.size),
+            'Access-Control-Allow-Origin': '*',
             'Cache-Control': 'public, max-age=31536000, immutable',
           },
         });
@@ -162,6 +163,7 @@ export function setupMediaProtocol(params: {
             'Content-Length': String(chunkSize),
             'Content-Range': `bytes ${start}-${end}/${totalSize}`,
             'Accept-Ranges': 'bytes',
+            'Access-Control-Allow-Origin': '*',
           },
         });
       }
@@ -172,6 +174,7 @@ export function setupMediaProtocol(params: {
           'Content-Type': contentType,
           'Content-Length': String(totalSize),
           'Accept-Ranges': 'bytes',
+          'Access-Control-Allow-Origin': '*',
         },
       });
     } catch {

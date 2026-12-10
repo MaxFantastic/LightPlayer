@@ -92,7 +92,7 @@ const AppContent: React.FC = () => {
       <div className="workspace-row">
         {!isVideoImmersive && <Sidebar />}
 
-        <main className={`main-stage glass-shell${isVideoImmersive ? ' is-immersive' : ''}`}>
+        <main className={`main-stage${isVideoImmersive ? ' is-immersive' : ''}`}>
           {renderView()}
           <MiniPipOverlay />
           <QueueDrawer />

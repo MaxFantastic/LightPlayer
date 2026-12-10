@@ -124,31 +124,33 @@ export const FoldersView: React.FC = () => {
         </div>
       </div>
 
-      {/* Root Selector Pills */}
+      {/* Root Selector Segmented Tabs */}
       {roots.length > 0 && (
-        <div className="tabs-row" style={{ flexWrap: 'wrap' }}>
-          {roots.map((root) => {
-            const isActiveRoot =
-              currentDir?.toLowerCase().startsWith(root.path.toLowerCase()) ?? false;
-            return (
-              <div key={root.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-                <button
-                  className={`tab-pill${isActiveRoot ? ' is-active' : ''}`}
-                  onClick={() => setActiveFolderPath(root.path)}
-                >
-                  {root.label}
-                </button>
-                <button
-                  className={`icon-btn${root.pinned ? ' is-active' : ''}`}
-                  style={{ width: 26, height: 26 }}
-                  title={root.pinned ? '取消置顶目录' : '置顶到常用目录'}
-                  onClick={() => void togglePinRoot(root.id)}
-                >
-                  <Pin size={13} />
-                </button>
-              </div>
-            );
-          })}
+        <div className="tabs-row">
+          <div className="segmented-control" style={{ flexWrap: 'wrap' }}>
+            {roots.map((root) => {
+              const isActiveRoot =
+                currentDir?.toLowerCase().startsWith(root.path.toLowerCase()) ?? false;
+              return (
+                <div key={root.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+                  <button
+                    className={`segment-btn${isActiveRoot ? ' is-active' : ''}`}
+                    onClick={() => setActiveFolderPath(root.path)}
+                  >
+                    {root.label}
+                  </button>
+                  <button
+                    className={`icon-btn${root.pinned ? ' is-active' : ''}`}
+                    style={{ width: 26, height: 26 }}
+                    title={root.pinned ? '取消置顶目录' : '置顶到常用目录'}
+                    onClick={() => void togglePinRoot(root.id)}
+                  >
+                    <Pin size={12} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -215,21 +217,22 @@ export const FoldersView: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                {(['all', 'audio', 'video'] as KindFilter[]).map((k) => (
-                  <button
-                    key={k}
-                    className={`tab-pill${kindFilter === k ? ' is-active' : ''}`}
-                    style={{ padding: '5px 12px', fontSize: 12 }}
-                    onClick={() => setKindFilter(k)}
-                  >
-                    {k === 'all' ? '全部' : k === 'audio' ? '仅音乐' : '仅视频'}
-                  </button>
-                ))}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <div className="segmented-control">
+                  {(['all', 'audio', 'video'] as KindFilter[]).map((k) => (
+                    <button
+                      key={k}
+                      className={`segment-btn${kindFilter === k ? ' is-active' : ''}`}
+                      onClick={() => setKindFilter(k)}
+                    >
+                      {k === 'all' ? '全部' : k === 'audio' ? '仅音乐' : '仅视频'}
+                    </button>
+                  ))}
+                </div>
 
                 <button
-                  className={`tab-pill${flatten ? ' is-active' : ''}`}
-                  style={{ padding: '5px 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  className={`glass-button${flatten ? ' glass-button-primary' : ''}`}
+                  style={{ height: 34, fontSize: 12.5 }}
                   onClick={() => setFlatten((f) => !f)}
                 >
                   <Layers size={13} />
@@ -237,25 +240,26 @@ export const FoldersView: React.FC = () => {
                 </button>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-secondary)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--text-secondary)' }}>
                 <span>排序:</span>
-                {(['name', 'mtime', 'duration', 'size'] as SortKey[]).map((key) => (
-                  <button
-                    key={key}
-                    className={`tab-pill${sortKey === key ? ' is-active' : ''}`}
-                    style={{ padding: '4px 10px', fontSize: 12 }}
-                    onClick={() => {
-                      if (sortKey === key) setSortAsc((a) => !a);
-                      else {
-                        setSortKey(key);
-                        setSortAsc(true);
-                      }
-                    }}
-                  >
-                    {key === 'name' ? '名称' : key === 'mtime' ? '修改时间' : key === 'duration' ? '时长' : '大小'}
-                    {sortKey === key ? (sortAsc ? ' ↑' : ' ↓') : ''}
-                  </button>
-                ))}
+                <div className="segmented-control">
+                  {(['name', 'mtime', 'duration', 'size'] as SortKey[]).map((key) => (
+                    <button
+                      key={key}
+                      className={`segment-btn${sortKey === key ? ' is-active' : ''}`}
+                      onClick={() => {
+                        if (sortKey === key) setSortAsc((a) => !a);
+                        else {
+                          setSortKey(key);
+                          setSortAsc(true);
+                        }
+                      }}
+                    >
+                      {key === 'name' ? '名称' : key === 'mtime' ? '修改时间' : key === 'duration' ? '时长' : '大小'}
+                      {sortKey === key ? (sortAsc ? ' ↑' : ' ↓') : ''}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

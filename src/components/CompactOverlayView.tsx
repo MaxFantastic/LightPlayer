@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Maximize2, Music, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { GripHorizontal, Maximize2, Music, Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
 import { usePlayer } from '../state/PlayerContext';
 import { buildCoverUrl } from '../utils/format';
 
@@ -31,69 +31,96 @@ export const CompactOverlayView: React.FC = () => {
   }, [isVideo, attachVideoHost, currentTrack?.id]);
 
   return (
-    <div className="compact-shell glass-shell" style={{ borderRadius: 0 }}>
-      {isVideo ? (
-        <div style={{ position: 'relative', flex: 1, borderRadius: 12, overflow: 'hidden', background: '#000' }}>
-          <div ref={videoHostRef} className="video-host-mount" />
-          <div
-            style={{
-              position: 'absolute',
-              inset: 'auto 8px 8px 8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '4px 10px',
-              borderRadius: 999,
-              background: 'rgba(12, 16, 26, 0.72)',
-              backdropFilter: 'blur(16px)',
-              WebkitAppRegion: 'no-drag',
-            } as React.CSSProperties}
+    <div className="compact-shell glass-shell">
+      <div className="compact-header">
+        <div className="compact-drag-label">
+          <GripHorizontal size={13} />
+          <span>LightPlayer 迷你窗</span>
+        </div>
+
+        <div className="compact-header-actions">
+          <button
+            className="icon-btn"
+            style={{ width: 24, height: 24 }}
+            title="展开完整窗口"
+            onClick={() => void toggleCompactMode()}
           >
-            <button className="icon-btn" style={{ color: '#fff' }} onClick={() => void togglePlayPause()}>
-              {isPlaying ? <Pause size={15} /> : <Play size={15} />}
+            <Maximize2 size={13} />
+          </button>
+          <button
+            className="icon-btn"
+            style={{ width: 24, height: 24 }}
+            title="关闭"
+            onClick={() => void window.lightPlayer.windowControl({ type: 'close' })}
+          >
+            <X size={13} />
+          </button>
+        </div>
+      </div>
+
+      {isVideo ? (
+        <div className="compact-video-wrap">
+          <div ref={videoHostRef} className="video-host-mount" />
+          <div className="compact-video-bar">
+            <button
+              className="icon-btn"
+              style={{ color: '#fff', width: 28, height: 28 }}
+              onClick={() => void togglePlayPause()}
+            >
+              {isPlaying ? <Pause size={14} /> : <Play size={14} />}
             </button>
-            <span style={{ fontSize: 12, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 210 }}>
-              {currentTrack?.title}
-            </span>
-            <button className="icon-btn" style={{ color: '#fff' }} title="退出小窗" onClick={() => void toggleCompactMode()}>
-              <Maximize2 size={14} />
+            <span className="compact-video-title">{currentTrack?.title}</span>
+            <button
+              className="icon-btn"
+              style={{ color: '#fff', width: 28, height: 28 }}
+              title="展开完整窗口"
+              onClick={() => void toggleCompactMode()}
+            >
+              <Maximize2 size={13} />
             </button>
           </div>
         </div>
       ) : (
         <div className="compact-row">
-          <div className="transport-art" style={{ width: 64, height: 64 }}>
+          <div className="transport-art" style={{ width: 62, height: 62 }}>
             {coverUrl ? <img src={coverUrl} alt="" /> : <Music size={24} />}
           </div>
 
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div className="compact-track-title">
               {currentTrack ? currentTrack.title : 'LightPlayer'}
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div className="compact-track-sub">
               {currentLyric ?? currentTrack?.artist ?? '等待播放'}
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
-              <button className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => void playPrev()}>
+            <div className="compact-controls">
+              <button
+                className="icon-btn"
+                style={{ width: 28, height: 28 }}
+                title="上一首"
+                onClick={() => void playPrev()}
+              >
                 <SkipBack size={14} />
               </button>
-              <button className="play-main-btn" style={{ width: 32, height: 32 }} onClick={() => void togglePlayPause()}>
-                {isPlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
+              <button
+                className="play-main-btn"
+                style={{ width: 32, height: 32 }}
+                title={isPlaying ? '暂停' : '播放'}
+                onClick={() => void togglePlayPause()}
+              >
+                {isPlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" style={{ marginLeft: 1 }} />}
               </button>
-              <button className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => void playNext()}>
+              <button
+                className="icon-btn"
+                style={{ width: 28, height: 28 }}
+                title="下一首"
+                onClick={() => void playNext()}
+              >
                 <SkipForward size={14} />
               </button>
             </div>
           </div>
-
-          <button
-            className="icon-btn"
-            title="恢复完整窗口"
-            onClick={() => void toggleCompactMode()}
-          >
-            <Maximize2 size={15} />
-          </button>
         </div>
       )}
     </div>

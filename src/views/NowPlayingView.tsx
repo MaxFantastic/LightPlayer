@@ -8,6 +8,7 @@ import {
   Music,
   RotateCcw,
 } from 'lucide-react';
+import { findActiveLyricIndex } from '../engine/lrcParser';
 import { usePlayer } from '../state/PlayerContext';
 import { buildCoverUrl } from '../utils/format';
 
@@ -18,6 +19,8 @@ interface NowPlayingViewProps {
 export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityChange }) => {
   const {
     currentTrack,
+    isPlaying,
+    getPreciseTimeSec,
     lyricsResult,
     parsedLyrics,
     activeLyricIndex,
@@ -39,12 +42,40 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
   const videoHostRef = useRef<HTMLDivElement | null>(null);
   const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
   const lineRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const scrollAnimRafRef = useRef<number | null>(null);
   const [userScrolling, setUserScrolling] = useState(false);
+  const [liveLyricIndex, setLiveLyricIndex] = useState<number>(activeLyricIndex);
   const scrollCooldownRef = useRef<number | null>(null);
   const idleTimerRef = useRef<number | null>(null);
 
   const isVideo = currentTrack?.kind === 'video';
   const coverUrl = buildCoverUrl(currentTrack?.coverHash);
+
+  // Sync local index when paused, track changes, or offset changes
+  useEffect(() => {
+    setLiveLyricIndex(activeLyricIndex);
+  }, [activeLyricIndex]);
+
+  // 60Hz precision lyric index tracking while playing
+  useEffect(() => {
+    if (isVideo || !isPlaying || !parsedLyrics.synced || parsedLyrics.lines.length === 0) {
+      return;
+    }
+
+    let rafId = 0;
+    const tick = () => {
+      const idx = findActiveLyricIndex(
+        parsedLyrics.lines,
+        getPreciseTimeSec() * 1000 + currentLyricOffsetMs,
+      );
+      setLiveLyricIndex((prev) => (prev === idx ? prev : idx));
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [isVideo, isPlaying, parsedLyrics, getPreciseTimeSec, currentLyricOffsetMs]);
+
+  const displayLyricIndex = liveLyricIndex;
 
   // Mount video DOM element when playing video in stage
   useEffect(() => {
@@ -79,16 +110,53 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
     };
   }, [isVideo, onVideoActivityChange]);
 
-  // Smoothly auto-scroll lyrics unless user is manually scrolling
+  // Silky custom rAF easeOutQuart vertical scroll for lyrics
   useEffect(() => {
-    if (userScrolling || !parsedLyrics.synced || activeLyricIndex < 0) return;
-    const el = lineRefs.current[activeLyricIndex];
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (userScrolling || !parsedLyrics.synced || displayLyricIndex < 0) return;
+    const container = lyricsScrollRef.current;
+    const el = lineRefs.current[displayLyricIndex];
+    if (!container || !el) return;
+
+    if (scrollAnimRafRef.current) {
+      cancelAnimationFrame(scrollAnimRafRef.current);
+      scrollAnimRafRef.current = null;
     }
-  }, [activeLyricIndex, parsedLyrics.synced, userScrolling]);
+
+    const startTop = container.scrollTop;
+    const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
+    const rawTarget = el.offsetTop - container.clientHeight * 0.36 + el.offsetHeight / 2;
+    const targetTop = Math.max(0, Math.min(maxScroll, rawTarget));
+    const delta = targetTop - startTop;
+    if (Math.abs(delta) < 1) return;
+
+    const durationMs = 440;
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 4);
+      container.scrollTop = startTop + delta * eased;
+      if (t < 1) {
+        scrollAnimRafRef.current = requestAnimationFrame(step);
+      } else {
+        scrollAnimRafRef.current = null;
+      }
+    };
+
+    scrollAnimRafRef.current = requestAnimationFrame(step);
+    return () => {
+      if (scrollAnimRafRef.current) {
+        cancelAnimationFrame(scrollAnimRafRef.current);
+        scrollAnimRafRef.current = null;
+      }
+    };
+  }, [displayLyricIndex, parsedLyrics.synced, userScrolling]);
 
   const handleManualScroll = () => {
+    if (scrollAnimRafRef.current) {
+      cancelAnimationFrame(scrollAnimRafRef.current);
+      scrollAnimRafRef.current = null;
+    }
     setUserScrolling(true);
     if (scrollCooldownRef.current) window.clearTimeout(scrollCooldownRef.current);
     scrollCooldownRef.current = window.setTimeout(() => {
@@ -129,16 +197,16 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
         <div
           style={{
             position: 'absolute',
-            top: 56,
+            top: 54,
             right: 20,
             display: 'flex',
             gap: 8,
-            opacity: 0.85,
+            opacity: 0.9,
           }}
         >
           <button
             className="glass-button"
-            style={{ background: 'rgba(12,16,26,0.65)', color: '#fff' }}
+            style={{ background: 'rgba(12,16,26,0.68)', color: '#fff' }}
             onClick={() => void pickSubtitle()}
           >
             <Captions size={14} />
@@ -147,7 +215,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
           {activeSubtitle && (
             <button
               className="glass-button"
-              style={{ background: 'rgba(12,16,26,0.65)', color: '#fff' }}
+              style={{ background: 'rgba(12,16,26,0.68)', color: '#fff' }}
               onClick={toggleSubtitleEnabled}
             >
               {subtitleEnabled ? '隐藏字幕' : '显示字幕'}
@@ -155,7 +223,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
           )}
           <button
             className="glass-button"
-            style={{ background: 'rgba(12,16,26,0.65)', color: '#fff' }}
+            style={{ background: 'rgba(12,16,26,0.68)', color: '#fff' }}
             onClick={toggleFullscreen}
           >
             <Maximize2 size={14} />
@@ -186,16 +254,14 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
           )}
         </div>
 
-        <div style={{ textAlign: 'center', width: '100%' }}>
-          <div style={{ fontSize: 22, fontWeight: 700, fontFamily: 'var(--font-display)' }}>
-            {currentTrack.title}
-          </div>
-          <div style={{ fontSize: 14, color: 'var(--text-secondary)', marginTop: 4 }}>
+        <div className="hero-meta">
+          <div className="hero-title">{currentTrack.title}</div>
+          <div className="hero-sub">
             {currentTrack.artist} · {currentTrack.album}
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+        <div className="hero-actions">
           <button
             className={`glass-button${showLyricsInStage ? ' glass-button-primary' : ''}`}
             onClick={() => setShowLyricsInStage(!showLyricsInStage)}
@@ -214,15 +280,16 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
       {showLyricsInStage && (
         <div className="lyrics-column">
           <div className="lyrics-toolbar">
-            <span className="glass-pill" style={{ padding: '4px 12px', fontSize: 12, color: 'var(--text-secondary)' }}>
+            <span className="glass-badge">
               来源：{sourceLabel}
-              {currentLyricOffsetMs !== 0 && ` · 偏移 ${currentLyricOffsetMs > 0 ? '+' : ''}${(currentLyricOffsetMs / 1000).toFixed(1)}s`}
+              {currentLyricOffsetMs !== 0 &&
+                ` · 偏移 ${currentLyricOffsetMs > 0 ? '+' : ''}${(currentLyricOffsetMs / 1000).toFixed(1)}s`}
             </span>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <button
                 className="glass-button"
-                style={{ padding: '4px 10px', fontSize: 12 }}
+                style={{ height: 28, padding: '0 10px', fontSize: 12 }}
                 title="歌词提前 0.5 秒"
                 onClick={() => adjustLyricOffset(-500)}
               >
@@ -230,7 +297,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
               </button>
               <button
                 className="glass-button"
-                style={{ padding: '4px 10px', fontSize: 12 }}
+                style={{ height: 28, padding: '0 10px', fontSize: 12 }}
                 title="歌词延后 0.5 秒"
                 onClick={() => adjustLyricOffset(500)}
               >
@@ -280,13 +347,18 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
               onTouchMove={handleManualScroll}
             >
               {parsedLyrics.lines.map((line, idx) => {
-                const isActive = parsedLyrics.synced && idx === activeLyricIndex;
+                const isActive = parsedLyrics.synced && idx === displayLyricIndex;
+                const dist =
+                  parsedLyrics.synced && displayLyricIndex >= 0
+                    ? Math.min(3, Math.abs(idx - displayLyricIndex))
+                    : 1;
                 return (
                   <div
                     key={`${line.timeMs}-${idx}`}
                     ref={(el) => {
                       lineRefs.current[idx] = el;
                     }}
+                    data-distance={dist}
                     className={`lyric-line${isActive ? ' is-active' : ''}`}
                     onClick={() => {
                       if (parsedLyrics.synced) {

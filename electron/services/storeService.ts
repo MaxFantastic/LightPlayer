@@ -19,6 +19,7 @@ interface PlaylistsFile {
 }
 
 const SCHEMA_VERSION = 1;
+const LIBRARY_SCHEMA_VERSION = 2;
 
 export const DEFAULT_SETTINGS: AppSettings = {
   schemaVersion: SCHEMA_VERSION,
@@ -52,7 +53,8 @@ export class StoreService {
 
   constructor(userDataDir: string) {
     this.dataDir = path.join(userDataDir, 'data');
-    this.coverCacheDir = path.join(userDataDir, 'cache', 'covers');
+    // Keep away from Chromium's own userData/Cache directory on case-insensitive Windows FS
+    this.coverCacheDir = path.join(userDataDir, 'lp-assets', 'covers');
     this.settingsPath = path.join(this.dataDir, 'settings.json');
     this.libraryIndexPath = path.join(this.dataDir, 'library-index.json');
     this.playlistsPath = path.join(this.dataDir, 'playlists.json');
@@ -104,12 +106,15 @@ export class StoreService {
 
   getLibraryTracks(): MediaItem[] {
     const parsed = this.readJsonSafe<Partial<LibraryIndexFile>>(this.libraryIndexPath, {});
+    if (parsed.schemaVersion !== LIBRARY_SCHEMA_VERSION) {
+      return [];
+    }
     return Array.isArray(parsed.tracks) ? parsed.tracks : [];
   }
 
   saveLibraryTracks(tracks: MediaItem[]): void {
     const payload: LibraryIndexFile = {
-      schemaVersion: SCHEMA_VERSION,
+      schemaVersion: LIBRARY_SCHEMA_VERSION,
       tracks,
     };
     this.writeJsonAtomic(this.libraryIndexPath, payload);

@@ -15,6 +15,52 @@ let isCompact = false;
 
 const tempAllowedPaths = new Set<string>();
 
+function enterCompactMode(kind: 'audio' | 'video'): void {
+  if (!mainWindow) return;
+  const targetW = kind === 'video' ? 440 : 380;
+  const targetH = kind === 'video' ? 272 : 140;
+
+  if (!isCompact) {
+    wasMaximizedBeforeCompact = mainWindow.isMaximized();
+    if (wasMaximizedBeforeCompact) mainWindow.unmaximize();
+    savedNormalBounds = mainWindow.getBounds();
+    isCompact = true;
+    mainWindow.setMaximizable(false);
+    mainWindow.setResizable(kind === 'video');
+    mainWindow.setMinimumSize(320, 128);
+    mainWindow.setMaximumSize(kind === 'video' ? 680 : 440, kind === 'video' ? 440 : 170);
+    mainWindow.setSize(targetW, targetH, false);
+    mainWindow.setAlwaysOnTop(true, 'floating');
+    mainWindow.webContents.send('window:compactChange', { compact: true });
+  } else {
+    mainWindow.setResizable(kind === 'video');
+    mainWindow.setMaximumSize(kind === 'video' ? 680 : 440, kind === 'video' ? 440 : 170);
+    mainWindow.setSize(targetW, targetH, false);
+  }
+}
+
+function exitCompactMode(notifyRenderer: boolean): void {
+  if (!mainWindow || !isCompact) return;
+  isCompact = false;
+  mainWindow.setAlwaysOnTop(false);
+  mainWindow.setMaximumSize(0, 0);
+  mainWindow.setMinimumSize(940, 620);
+  mainWindow.setResizable(true);
+  mainWindow.setMaximizable(true);
+
+  if (savedNormalBounds && savedNormalBounds.width >= 940 && savedNormalBounds.height >= 620) {
+    mainWindow.setBounds(savedNormalBounds, false);
+  } else {
+    mainWindow.setSize(1260, 820, false);
+  }
+  if (wasMaximizedBeforeCompact) {
+    mainWindow.maximize();
+  }
+  if (notifyRenderer && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('window:compactChange', { compact: false });
+  }
+}
+
 function createMainWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1260,
@@ -39,11 +85,23 @@ function createMainWindow(): void {
   });
 
   mainWindow.on('maximize', () => {
+    if (isCompact) {
+      exitCompactMode(true);
+    }
     mainWindow?.webContents.send('window:stateChange', { isMaximized: true });
   });
 
   mainWindow.on('unmaximize', () => {
     mainWindow?.webContents.send('window:stateChange', { isMaximized: false });
+  });
+
+  mainWindow.on('resize', () => {
+    if (isCompact && mainWindow && !mainWindow.isMinimized()) {
+      const bounds = mainWindow.getBounds();
+      if (bounds.width > 720) {
+        exitCompactMode(true);
+      }
+    }
   });
 
   mainWindow.on('closed', () => {
@@ -75,34 +133,8 @@ app.whenReady().then(() => {
     tempAllowedPaths,
     windowCallbacks: {
       setCompactMode: (enabled, kind = 'audio') => {
-        if (!mainWindow) return;
-        if (enabled && !isCompact) {
-          wasMaximizedBeforeCompact = mainWindow.isMaximized();
-          if (wasMaximizedBeforeCompact) mainWindow.unmaximize();
-          savedNormalBounds = mainWindow.getBounds();
-          mainWindow.setMinimumSize(320, 124);
-          const targetW = kind === 'video' ? 430 : 380;
-          const targetH = kind === 'video' ? 270 : 144;
-          mainWindow.setSize(targetW, targetH, true);
-          mainWindow.setAlwaysOnTop(true, 'floating');
-          isCompact = true;
-        } else if (!enabled && isCompact) {
-          mainWindow.setAlwaysOnTop(false);
-          mainWindow.setMinimumSize(940, 620);
-          if (savedNormalBounds) {
-            mainWindow.setBounds(savedNormalBounds, true);
-          } else {
-            mainWindow.setSize(1260, 820, true);
-          }
-          if (wasMaximizedBeforeCompact) {
-            mainWindow.maximize();
-          }
-          isCompact = false;
-        } else if (enabled && isCompact) {
-          const targetW = kind === 'video' ? 430 : 380;
-          const targetH = kind === 'video' ? 270 : 144;
-          mainWindow.setSize(targetW, targetH, true);
-        }
+        if (enabled) enterCompactMode(kind);
+        else exitCompactMode(true);
       },
       toggleAlwaysOnTop: () => {
         if (!mainWindow) return false;

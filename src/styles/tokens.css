@@ -1,10 +1,12 @@
 :root {
-  /* Concentric Liquid Glass Radius System */
-  --radius-shell: 22px;
-  --radius-card: 16px;
-  --radius-item: 12px;
-  --radius-control: 10px;
-  --radius-pill: 999px;
+  /* Apple Music × Liquid Glass Restraint Radius System */
+  --radius-shell: 14px;
+  --radius-card: 12px;
+  --radius-item: 8px;
+  --radius-control: 8px;
+  --radius-segment-track: 9px;
+  --radius-segment: 7px;
+  --radius-pill: 999px; /* Reserved strictly for Play/Pause circle, sliders, and artist circles */
 
   /* Typography (Windows 11 + CJK clean hierarchy) */
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
@@ -16,54 +18,62 @@
   --ambient-2: 132, 94, 247;
   --ambient-3: 32, 201, 151;
 
-  /* Default: Dark Liquid Glass */
-  --bg-base: #07090e;
-  --bg-elevated: rgba(18, 22, 32, 0.56);
-  --glass-surface: rgba(255, 255, 255, 0.068);
-  --glass-surface-strong: rgba(255, 255, 255, 0.11);
-  --glass-surface-hover: rgba(255, 255, 255, 0.12);
-  --glass-surface-active: rgba(255, 255, 255, 0.18);
-  --glass-border-top: rgba(255, 255, 255, 0.28);
-  --glass-border-side: rgba(255, 255, 255, 0.11);
-  --glass-border-bottom: rgba(255, 255, 255, 0.05);
-  --glass-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.25);
-  --glass-shadow: 0 18px 46px rgba(0, 0, 0, 0.48), 0 2px 10px rgba(0, 0, 0, 0.28);
+  /* Default: Dark Apple Music × Liquid Glass */
+  --bg-base: #080a0f;
+  --glass-sidebar: rgba(18, 20, 28, 0.56);
+  --glass-stage: rgba(14, 16, 23, 0.42);
+  --glass-transport: rgba(20, 22, 31, 0.68);
+  --glass-surface: rgba(255, 255, 255, 0.055);
+  --glass-surface-strong: rgba(255, 255, 255, 0.1);
+  --glass-surface-hover: rgba(255, 255, 255, 0.095);
+  --glass-surface-active: rgba(255, 255, 255, 0.16);
+  --glass-recessed: rgba(0, 0, 0, 0.28);
 
-  --glass-blur: 32px;
+  --glass-border-top: rgba(255, 255, 255, 0.2);
+  --glass-border-side: rgba(255, 255, 255, 0.095);
+  --glass-border-bottom: rgba(255, 255, 255, 0.05);
+  --glass-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.24);
+
+  --glass-blur: 30px;
   --glass-saturate: 185%;
 
-  --text-primary: rgba(255, 255, 255, 0.95);
+  --text-primary: rgba(255, 255, 255, 0.94);
   --text-secondary: rgba(235, 240, 255, 0.66);
   --text-muted: rgba(220, 228, 248, 0.42);
   --accent-rgb: var(--ambient-1);
   --accent: rgb(var(--accent-rgb));
-  --accent-soft: rgba(var(--accent-rgb), 0.22);
+  --accent-soft: rgba(var(--accent-rgb), 0.18);
   --danger: #ff5c6c;
   --success: #38d996;
 
-  --sidebar-width: 248px;
-  --sidebar-collapsed-width: 72px;
-  --titlebar-height: 44px;
-  --transport-height: 86px;
+  --sidebar-width: 236px;
+  --sidebar-collapsed-width: 66px;
+  --titlebar-height: 40px;
+  --transport-height: 78px;
 }
 
 [data-theme='light'] {
-  --bg-base: #eef2f8;
-  --bg-elevated: rgba(255, 255, 255, 0.62);
-  --glass-surface: rgba(255, 255, 255, 0.56);
-  --glass-surface-strong: rgba(255, 255, 255, 0.76);
-  --glass-surface-hover: rgba(255, 255, 255, 0.82);
-  --glass-surface-active: rgba(255, 255, 255, 0.94);
+  --bg-base: #eef1f7;
+  --glass-sidebar: rgba(255, 255, 255, 0.62);
+  --glass-stage: rgba(255, 255, 255, 0.48);
+  --glass-transport: rgba(255, 255, 255, 0.76);
+  --glass-surface: rgba(255, 255, 255, 0.54);
+  --glass-surface-strong: rgba(255, 255, 255, 0.78);
+  --glass-surface-hover: rgba(255, 255, 255, 0.84);
+  --glass-surface-active: rgba(255, 255, 255, 0.96);
+  --glass-recessed: rgba(15, 23, 42, 0.065);
+
   --glass-border-top: rgba(255, 255, 255, 0.95);
-  --glass-border-side: rgba(255, 255, 255, 0.65);
-  --glass-border-bottom: rgba(15, 23, 42, 0.08);
-  --glass-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(15, 23, 42, 0.05);
-  --glass-shadow: 0 16px 38px rgba(15, 23, 42, 0.11), 0 2px 8px rgba(15, 23, 42, 0.06);
+  --glass-border-side: rgba(15, 23, 42, 0.085);
+  --glass-border-bottom: rgba(15, 23, 42, 0.07);
+  --glass-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 12px 30px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.05);
 
   --text-primary: rgba(15, 23, 42, 0.94);
   --text-secondary: rgba(30, 41, 59, 0.68);
   --text-muted: rgba(51, 65, 85, 0.48);
-  --accent-soft: rgba(var(--accent-rgb), 0.16);
+  --accent-soft: rgba(var(--accent-rgb), 0.14);
 }
 
 [data-glass='lite'] {
