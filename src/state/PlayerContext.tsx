@@ -248,6 +248,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setRoots(snapshot.roots);
       setCacheStats(stats);
       setIsMaximized(winState.isMaximized);
+      setIsFullscreen(winState.isVideoFullscreen);
+      setCompactMode(winState.compact);
 
       engine.setVolume(bundle.playbackState.lastVolume);
       engine.setMuted(bundle.playbackState.lastMuted);
@@ -269,21 +271,17 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
     unsubWin = window.lightPlayer.onWindowStateChange((s) => {
       setIsMaximized(s.isMaximized);
+      setIsFullscreen(s.isVideoFullscreen);
+      setCompactMode(s.compact);
     });
     unsubCompact = window.lightPlayer.onCompactStateChange((s) => {
       setCompactMode(s.compact);
     });
 
-    const onFullscreenChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-
     return () => {
       unsubScan?.();
       unsubWin?.();
       unsubCompact?.();
-      document.removeEventListener('fullscreenchange', onFullscreenChange);
       engine.destroy();
     };
   }, [engine]);
@@ -824,12 +822,22 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const getPreciseTimeSec = useCallback(() => engine.getCurrentTime(), [engine]);
 
   const toggleFullscreen = useCallback(() => {
-    if (!document.fullscreenElement) {
-      void document.documentElement.requestFullscreen();
-    } else {
-      void document.exitFullscreen();
+    const next = !isFullscreen;
+    setIsFullscreen(next);
+    void window.lightPlayer.windowControl({ type: 'setVideoFullscreen', enabled: next }).then((s) => {
+      setIsMaximized(s.isMaximized);
+      setIsFullscreen(s.isVideoFullscreen);
+      setCompactMode(s.compact);
+    });
+  }, [isFullscreen]);
+
+  // Auto-exit video fullscreen if user navigates away from video stage or switches to audio
+  useEffect(() => {
+    if (isFullscreen && (activeView !== 'now-playing' || currentTrack?.kind !== 'video')) {
+      setIsFullscreen(false);
+      void window.lightPlayer.windowControl({ type: 'setVideoFullscreen', enabled: false });
     }
-  }, []);
+  }, [isFullscreen, activeView, currentTrack?.kind]);
 
   const attachVideoHost = useCallback(
     (el: HTMLElement | null) => {
@@ -929,7 +937,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           break;
         case 'Escape':
           if (isQueueOpen) setIsQueueOpen(false);
-          else if (document.fullscreenElement) void document.exitFullscreen();
+          else if (isFullscreen) toggleFullscreen();
           break;
       }
     };
@@ -939,6 +947,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     activeView,
     currentTrack?.kind,
     engine,
+    isFullscreen,
     isQueueOpen,
     seek,
     setVolume,

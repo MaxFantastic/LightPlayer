@@ -14,9 +14,19 @@ import { resolveLyricsForTrack } from '../services/lyricsResolver';
 import { StoreService } from '../services/storeService';
 import { findSidecarSubtitle, loadSubtitleFromFile } from '../services/subtitleService';
 
+export interface WindowControlResult {
+  isMaximized: boolean;
+  isVideoFullscreen: boolean;
+  compact: boolean;
+  isAlwaysOnTop: boolean;
+}
+
 export interface WindowControlCallbacks {
   setCompactMode: (enabled: boolean, kind?: 'audio' | 'video') => void;
+  setVideoFullscreen: (enabled: boolean) => void;
+  maximizeToggle: () => void;
   toggleAlwaysOnTop: () => boolean;
+  getState: () => WindowControlResult;
 }
 
 export function registerIpcHandlers(params: {
@@ -251,19 +261,26 @@ export function registerIpcHandlers(params: {
         | { type: 'maximizeToggle' }
         | { type: 'close' }
         | { type: 'setCompactMode'; enabled: boolean; kind?: 'audio' | 'video' }
+        | { type: 'setVideoFullscreen'; enabled: boolean }
         | { type: 'toggleAlwaysOnTop' }
         | { type: 'getState' },
     ) => {
       const win = getMainWindow();
-      if (!win) return { isMaximized: false, isAlwaysOnTop: false };
+      if (!win) {
+        return {
+          isMaximized: false,
+          isVideoFullscreen: false,
+          compact: false,
+          isAlwaysOnTop: false,
+        };
+      }
 
       switch (action.type) {
         case 'minimize':
           win.minimize();
           break;
         case 'maximizeToggle':
-          if (win.isMaximized()) win.unmaximize();
-          else win.maximize();
+          windowCallbacks.maximizeToggle();
           break;
         case 'close':
           win.close();
@@ -271,16 +288,16 @@ export function registerIpcHandlers(params: {
         case 'setCompactMode':
           windowCallbacks.setCompactMode(action.enabled, action.kind);
           break;
+        case 'setVideoFullscreen':
+          windowCallbacks.setVideoFullscreen(action.enabled);
+          break;
         case 'toggleAlwaysOnTop':
           windowCallbacks.toggleAlwaysOnTop();
           break;
         case 'getState':
           break;
       }
-      return {
-        isMaximized: win.isMaximized(),
-        isAlwaysOnTop: win.isAlwaysOnTop(),
-      };
+      return windowCallbacks.getState();
     },
   );
 }

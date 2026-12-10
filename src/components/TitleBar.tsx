@@ -24,6 +24,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
     settings,
     updateSettings,
     isMaximized,
+    isFullscreen,
     toggleCompactMode,
     scanProgress,
   } = usePlayer();
@@ -91,10 +92,10 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
 
         <button
           className="win-ctrl-btn"
-          title={isMaximized ? '还原' : '最大化'}
+          title={isMaximized || isFullscreen ? '还原窗口' : '最大化'}
           onClick={() => void window.lightPlayer.windowControl({ type: 'maximizeToggle' })}
         >
-          {isMaximized ? <Minimize2 size={14} /> : <Square size={13} />}
+          {isMaximized || isFullscreen ? <Minimize2 size={14} /> : <Square size={13} />}
         </button>
 
         <button

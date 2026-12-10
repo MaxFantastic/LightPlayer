@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Captions,
   Film,
@@ -6,6 +6,7 @@ import {
   ListOrdered,
   Maximize2,
   Mic2,
+  Minimize2,
   Music,
   Pause,
   PictureInPicture2,
@@ -59,9 +60,42 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
     subtitleEnabled,
     toggleSubtitleEnabled,
     pickSubtitle,
+    isFullscreen,
     toggleFullscreen,
     toggleCompactMode,
   } = usePlayer();
+
+  // Scrubbing preview state: dragging updates preview timestamp ONLY, actual seek fires on release
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [scrubTime, setScrubTime] = useState(0);
+  const isScrubbingRef = useRef(false);
+  const scrubTimeRef = useRef(0);
+
+  useEffect(() => {
+    if (!isScrubbing) return;
+
+    const commitScrub = () => {
+      if (!isScrubbingRef.current) return;
+      isScrubbingRef.current = false;
+      setIsScrubbing(false);
+      seek(scrubTimeRef.current);
+    };
+
+    window.addEventListener('pointerup', commitScrub);
+    window.addEventListener('pointercancel', commitScrub);
+    window.addEventListener('mouseup', commitScrub);
+    return () => {
+      window.removeEventListener('pointerup', commitScrub);
+      window.removeEventListener('pointercancel', commitScrub);
+      window.removeEventListener('mouseup', commitScrub);
+    };
+  }, [isScrubbing, seek]);
+
+  const maxDuration = duration > 0 ? duration : 1;
+  const displayedTime = Math.min(isScrubbing ? scrubTime : currentTime, maxDuration);
+  const progressPct = Math.max(0, Math.min(100, (displayedTime / maxDuration) * 100));
+  const volumeVal = playbackState.lastMuted ? 0 : playbackState.lastVolume;
+  const volumePct = Math.max(0, Math.min(100, volumeVal * 100));
 
   const coverUrl = buildCoverUrl(currentTrack?.coverHash);
   const isFav = currentTrack ? playbackState.favorites.includes(currentTrack.id) : false;
@@ -141,7 +175,11 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
               title={isPlaying ? '暂停 (Space)' : '播放 (Space)'}
               onClick={() => void togglePlayPause()}
             >
-              {isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" style={{ marginLeft: 2 }} />}
+              {isPlaying ? (
+                <Pause size={18} fill="currentColor" />
+              ) : (
+                <Play size={18} fill="currentColor" style={{ marginLeft: 2 }} />
+              )}
             </button>
 
             <button className="icon-btn" title="下一曲" onClick={() => void playNext()}>
@@ -150,15 +188,32 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
           </div>
 
           <div className="seek-row">
-            <span className="time-text">{formatDuration(currentTime)}</span>
+            <span className="time-text">{formatDuration(displayedTime)}</span>
             <input
               type="range"
               className="seek-slider"
               min={0}
-              max={duration > 0 ? duration : 1}
+              max={maxDuration}
               step={0.1}
-              value={Math.min(currentTime, duration > 0 ? duration : 1)}
-              onChange={(e) => seek(Number(e.target.value))}
+              value={displayedTime}
+              style={{
+                background: `linear-gradient(to right, var(--accent) ${progressPct}%, rgba(148, 163, 184, 0.28) ${progressPct}%)`,
+              }}
+              onPointerDown={() => {
+                isScrubbingRef.current = true;
+                scrubTimeRef.current = currentTime;
+                setScrubTime(currentTime);
+                setIsScrubbing(true);
+              }}
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                if (isScrubbingRef.current) {
+                  scrubTimeRef.current = val;
+                  setScrubTime(val);
+                } else {
+                  seek(val);
+                }
+              }}
               aria-label="播放进度"
             />
             <span className="time-text" style={{ textAlign: 'right' }}>
@@ -173,7 +228,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
             <>
               <button
                 className="glass-button"
-                style={{ padding: '4px 10px', fontSize: 12 }}
+                style={{ padding: '0 10px', height: 28, fontSize: 12 }}
                 title="切换倍速"
                 onClick={nextSpeed}
               >
@@ -203,8 +258,12 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
                 <PictureInPicture2 size={16} />
               </button>
 
-              <button className="icon-btn" title="全屏 (F)" onClick={toggleFullscreen}>
-                <Maximize2 size={16} />
+              <button
+                className={`icon-btn${isFullscreen ? ' is-active' : ''}`}
+                title={isFullscreen ? '退出铺满 (F)' : '铺满屏幕 (F)'}
+                onClick={toggleFullscreen}
+              >
+                {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
               </button>
             </>
           ) : (
@@ -266,7 +325,10 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
               min={0}
               max={1}
               step={0.01}
-              value={playbackState.lastMuted ? 0 : playbackState.lastVolume}
+              value={volumeVal}
+              style={{
+                background: `linear-gradient(to right, var(--accent) ${volumePct}%, rgba(148, 163, 184, 0.28) ${volumePct}%)`,
+              }}
               onChange={(e) => setVolume(Number(e.target.value))}
               aria-label="音量"
             />

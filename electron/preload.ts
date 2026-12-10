@@ -19,8 +19,16 @@ export type WindowAction =
   | { type: 'maximizeToggle' }
   | { type: 'close' }
   | { type: 'setCompactMode'; enabled: boolean; kind?: 'audio' | 'video' }
+  | { type: 'setVideoFullscreen'; enabled: boolean }
   | { type: 'toggleAlwaysOnTop' }
   | { type: 'getState' };
+
+export interface WindowStatePayload {
+  isMaximized: boolean;
+  isVideoFullscreen: boolean;
+  compact: boolean;
+  isAlwaysOnTop: boolean;
+}
 
 export const lightPlayerApi = {
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
@@ -70,15 +78,10 @@ export const lightPlayerApi = {
   getCacheStats: (): Promise<CacheStats> => ipcRenderer.invoke('cache:getStats'),
   clearCache: (): Promise<CacheStats> => ipcRenderer.invoke('cache:clear'),
 
-  windowControl: (
-    action: WindowAction,
-  ): Promise<{ isMaximized: boolean; isAlwaysOnTop: boolean }> =>
+  windowControl: (action: WindowAction): Promise<WindowStatePayload> =>
     ipcRenderer.invoke('window:control', action),
-  onWindowStateChange: (
-    cb: (state: { isMaximized: boolean }) => void,
-  ): (() => void) => {
-    const handler = (_evt: Electron.IpcRendererEvent, state: { isMaximized: boolean }) =>
-      cb(state);
+  onWindowStateChange: (cb: (state: WindowStatePayload) => void): (() => void) => {
+    const handler = (_evt: Electron.IpcRendererEvent, state: WindowStatePayload) => cb(state);
     ipcRenderer.on('window:stateChange', handler);
     return () => ipcRenderer.removeListener('window:stateChange', handler);
   },

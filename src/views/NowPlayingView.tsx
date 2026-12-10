@@ -5,6 +5,7 @@ import {
   FileText,
   Maximize2,
   Mic2,
+  Minimize2,
   Music,
   RotateCcw,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
     bindCustomLyrics,
     adjustLyricOffset,
     attachVideoHost,
+    isFullscreen,
     toggleFullscreen,
     activeSubtitle,
     subtitleEnabled,
@@ -226,8 +228,8 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
             style={{ background: 'rgba(12,16,26,0.68)', color: '#fff' }}
             onClick={toggleFullscreen}
           >
-            <Maximize2 size={14} />
-            <span>全屏</span>
+            {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            <span>{isFullscreen ? '退出铺满' : '铺满屏幕'}</span>
           </button>
         </div>
       </div>
