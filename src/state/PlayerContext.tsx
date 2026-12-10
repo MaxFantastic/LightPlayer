@@ -1,0 +1,1024 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Html5MediaEngine } from '../engine/Html5MediaEngine';
+import { IPlaybackEngine, PlaybackErrorInfo } from '../engine/IPlaybackEngine';
+import {
+  DEFAULT_AMBIENT_PALETTE,
+  extractPaletteFromImage,
+} from '../engine/colorExtractor';
+import { findActiveLyricIndex, LyricLine, parseLrc } from '../engine/lrcParser';
+import {
+  AppSettings,
+  CacheStats,
+  LibraryRoot,
+  LyricsResult,
+  MediaItem,
+  NavView,
+  PlaybackPersistedState,
+  Playlist,
+  RepeatMode,
+  ScanProgress,
+  SubtitleResult,
+} from '../types';
+import { buildCoverUrl, buildMediaStreamUrl } from '../utils/format';
+
+interface PlayerContextValue {
+  // Navigation & Search
+  activeView: NavView;
+  navigate: (view: NavView) => void;
+  goBack: () => void;
+  canGoBack: boolean;
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
+  activeFolderPath: string | null;
+  setActiveFolderPath: (p: string | null) => void;
+
+  // Library & Store
+  tracks: MediaItem[];
+  roots: LibraryRoot[];
+  playlists: Playlist[];
+  settings: AppSettings;
+  playbackState: PlaybackPersistedState;
+  scanProgress: ScanProgress;
+  cacheStats: CacheStats | null;
+
+  // Active Playback
+  queue: MediaItem[];
+  currentIndex: number;
+  currentTrack: MediaItem | null;
+  isPlaying: boolean;
+  currentTime: number;
+  duration: number;
+  playbackRate: number;
+  playbackError: string | null;
+  clearPlaybackError: () => void;
+
+  // Lyrics & Subtitles
+  lyricsResult: LyricsResult | null;
+  parsedLyrics: { synced: boolean; lines: LyricLine[] };
+  activeLyricIndex: number;
+  currentLyricOffsetMs: number;
+  activeSubtitle: SubtitleResult | null;
+  subtitleEnabled: boolean;
+
+  // UI Overlays & Window Modes
+  isQueueOpen: boolean;
+  setIsQueueOpen: (open: boolean) => void;
+  compactMode: boolean;
+  toggleCompactMode: () => Promise<void>;
+  isMaximized: boolean;
+  isFullscreen: boolean;
+  toggleFullscreen: () => void;
+  showLyricsInStage: boolean;
+  setShowLyricsInStage: (show: boolean) => void;
+  attachVideoHost: (el: HTMLElement | null) => void;
+
+  // Actions
+  playTracks: (items: MediaItem[], startIndex?: number, goToStageIfVideo?: boolean) => Promise<void>;
+  togglePlayPause: () => Promise<void>;
+  playNext: () => Promise<void>;
+  playPrev: () => Promise<void>;
+  seek: (sec: number) => void;
+  setVolume: (vol: number) => void;
+  toggleMute: () => void;
+  cycleRepeatMode: () => void;
+  toggleShuffle: () => void;
+  setRate: (rate: number) => void;
+  enqueueTracks: (items: MediaItem[]) => void;
+  removeFromQueue: (index: number) => void;
+  moveQueueItem: (from: number, to: number) => void;
+  clearQueue: () => void;
+  toggleFavorite: (trackId: string) => void;
+
+  // Library / Settings / Lyrics / Playlists Actions
+  openLocalFiles: () => Promise<void>;
+  addLibraryFolder: () => Promise<void>;
+  removeLibraryRoot: (rootId: string) => Promise<void>;
+  togglePinRoot: (rootId: string) => Promise<void>;
+  rescanLibrary: () => Promise<void>;
+  updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  bindCustomLyrics: (lrcPath?: string) => Promise<void>;
+  adjustLyricOffset: (deltaMs: number, reset?: boolean) => void;
+  pickSubtitle: () => Promise<void>;
+  toggleSubtitleEnabled: () => void;
+  createPlaylist: (name: string) => void;
+  renamePlaylist: (id: string, name: string) => void;
+  deletePlaylist: (id: string) => void;
+  addToPlaylist: (playlistId: string, itemIds: string[]) => void;
+  removeFromPlaylist: (playlistId: string, itemId: string) => void;
+  refreshCacheStats: () => Promise<void>;
+  clearCache: () => Promise<void>;
+  handleDroppedFiles: (files: FileList) => Promise<void>;
+}
+
+const DEFAULT_SETTINGS_INIT: AppSettings = {
+  schemaVersion: 1,
+  theme: 'dark',
+  glassMode: 'liquid',
+  libraryRoots: [],
+  sidebarCollapsed: false,
+  showMiniLyricsInBar: true,
+};
+
+const DEFAULT_STATE_INIT: PlaybackPersistedState = {
+  schemaVersion: 1,
+  recentIds: [],
+  favorites: [],
+  resumePositions: {},
+  lyricOffsetsMs: {},
+  customLyricBindings: {},
+  lastVolume: 0.85,
+  lastMuted: false,
+  repeatMode: 'off',
+  shuffle: false,
+};
+
+const PlayerContext = createContext<PlayerContextValue | null>(null);
+
+export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const engineRef = useRef<IPlaybackEngine | null>(null);
+  if (!engineRef.current) {
+    engineRef.current = new Html5MediaEngine();
+  }
+  const engine = engineRef.current;
+
+  const [navHistory, setNavHistory] = useState<NavView[]>(['home']);
+  const activeView = navHistory[navHistory.length - 1];
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeFolderPath, setActiveFolderPath] = useState<string | null>(null);
+
+  const [tracks, setTracks] = useState<MediaItem[]>([]);
+  const [roots, setRoots] = useState<LibraryRoot[]>([]);
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS_INIT);
+  const [playbackState, setPlaybackState] = useState<PlaybackPersistedState>(DEFAULT_STATE_INIT);
+  const [scanProgress, setScanProgress] = useState<ScanProgress>({
+    scanning: false,
+    processed: 0,
+    total: 0,
+  });
+  const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
+
+  const [queue, setQueue] = useState<MediaItem[]>([]);
+  const [currentIndex, setCurrentIndex] = useState<number>(-1);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
+
+  const [lyricsResult, setLyricsResult] = useState<LyricsResult | null>(null);
+  const [activeSubtitle, setActiveSubtitle] = useState<SubtitleResult | null>(null);
+  const [subtitleEnabled, setSubtitleEnabled] = useState(true);
+
+  const [isQueueOpen, setIsQueueOpen] = useState(false);
+  const [compactMode, setCompactMode] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showLyricsInStage, setShowLyricsInStage] = useState(true);
+
+  const currentTrack = currentIndex >= 0 && currentIndex < queue.length ? queue[currentIndex] : null;
+  const playbackStateRef = useRef(playbackState);
+  playbackStateRef.current = playbackState;
+
+  const persistPlaybackState = useCallback((updater: (prev: PlaybackPersistedState) => PlaybackPersistedState) => {
+    setPlaybackState((prev) => {
+      const next = updater(prev);
+      void window.lightPlayer.savePlaybackState(next);
+      return next;
+    });
+  }, []);
+
+  // Navigation helpers
+  const navigate = useCallback((view: NavView) => {
+    setNavHistory((prev) => {
+      if (prev[prev.length - 1] === view) return prev;
+      return [...prev.slice(-15), view];
+    });
+  }, []);
+
+  const goBack = useCallback(() => {
+    setNavHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev));
+  }, []);
+
+  // Apply theme & glass attributes to <html>
+  useEffect(() => {
+    const applyTheme = () => {
+      const resolved =
+        settings.theme === 'system'
+          ? window.matchMedia('(prefers-color-scheme: light)').matches
+            ? 'light'
+            : 'dark'
+          : settings.theme;
+      document.documentElement.setAttribute('data-theme', resolved);
+      document.documentElement.setAttribute('data-glass', settings.glassMode);
+    };
+    applyTheme();
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    mq.addEventListener('change', applyTheme);
+    return () => mq.removeEventListener('change', applyTheme);
+  }, [settings.theme, settings.glassMode]);
+
+  // Initial hydrate from Electron main store + library
+  useEffect(() => {
+    let unsubScan: (() => void) | undefined;
+    let unsubWin: (() => void) | undefined;
+
+    const init = async () => {
+      const [bundle, snapshot, stats, winState] = await Promise.all([
+        window.lightPlayer.getStoreBundle(),
+        window.lightPlayer.getLibrarySnapshot(),
+        window.lightPlayer.getCacheStats(),
+        window.lightPlayer.windowControl({ type: 'getState' }),
+      ]);
+
+      setSettings(bundle.settings);
+      setPlaylists(bundle.playlists);
+      setPlaybackState(bundle.playbackState);
+      setTracks(snapshot.tracks);
+      setRoots(snapshot.roots);
+      setCacheStats(stats);
+      setIsMaximized(winState.isMaximized);
+
+      engine.setVolume(bundle.playbackState.lastVolume);
+      engine.setMuted(bundle.playbackState.lastMuted);
+
+      if (snapshot.roots.length > 0) {
+        setActiveFolderPath(snapshot.roots[0].path);
+        // Kick off silent background incremental scan on startup
+        void window.lightPlayer.scanLibrary().then((res) => {
+          setTracks(res.tracks);
+          setRoots(res.roots);
+        });
+      }
+    };
+
+    void init();
+
+    unsubScan = window.lightPlayer.onScanProgress((prog) => {
+      setScanProgress(prog);
+    });
+    unsubWin = window.lightPlayer.onWindowStateChange((s) => {
+      setIsMaximized(s.isMaximized);
+    });
+
+    const onFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+
+    return () => {
+      unsubScan?.();
+      unsubWin?.();
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      engine.destroy();
+    };
+  }, [engine]);
+
+  // Dynamic ambient backdrop colors from current album cover
+  useEffect(() => {
+    const coverUrl = buildCoverUrl(currentTrack?.coverHash);
+    if (!coverUrl) {
+      document.documentElement.style.setProperty('--ambient-1', DEFAULT_AMBIENT_PALETTE.primary);
+      document.documentElement.style.setProperty('--ambient-2', DEFAULT_AMBIENT_PALETTE.secondary);
+      document.documentElement.style.setProperty('--ambient-3', DEFAULT_AMBIENT_PALETTE.tertiary);
+      return;
+    }
+    let cancelled = false;
+    void extractPaletteFromImage(coverUrl).then((palette) => {
+      if (cancelled) return;
+      document.documentElement.style.setProperty('--ambient-1', palette.primary);
+      document.documentElement.style.setProperty('--ambient-2', palette.secondary);
+      document.documentElement.style.setProperty('--ambient-3', palette.tertiary);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentTrack?.coverHash]);
+
+  // Load lyrics & sidecar subtitles whenever currentTrack changes
+  useEffect(() => {
+    if (!currentTrack) {
+      setLyricsResult(null);
+      setActiveSubtitle(null);
+      return;
+    }
+    let cancelled = false;
+    if (currentTrack.kind === 'audio') {
+      setActiveSubtitle(null);
+      void window.lightPlayer.resolveLyrics(currentTrack.id, currentTrack.path).then((res) => {
+        if (!cancelled) setLyricsResult(res);
+      });
+    } else {
+      setLyricsResult(null);
+      void window.lightPlayer.autoFindSubtitle(currentTrack.path).then((sub) => {
+        if (cancelled) return;
+        setActiveSubtitle(sub);
+        engine.setSubtitleTrack(sub ? { label: sub.label, vttContent: sub.vttContent } : null);
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [currentTrack?.id, currentTrack?.path, currentTrack?.kind, engine]);
+
+  const loadAndPlayItem = useCallback(
+    async (item: MediaItem) => {
+      setPlaybackError(null);
+      const savedPos = playbackStateRef.current.resumePositions[item.id] ?? 0;
+      const startAtSec = item.kind === 'video' && savedPos > 5 ? savedPos : 0;
+
+      await engine.load({
+        url: buildMediaStreamUrl(item.path),
+        kind: item.kind,
+        fileExt: item.ext,
+        startAtSec,
+      });
+      engine.setPlaybackRate(item.kind === 'video' ? playbackRate : 1);
+      if (item.kind === 'audio' && playbackRate !== 1) {
+        setPlaybackRate(1);
+      }
+
+      try {
+        await engine.play();
+      } catch {
+        // Ignore autoplay interruption when rapidly skipping
+      }
+
+      persistPlaybackState((prev) => ({
+        ...prev,
+        recentIds: [item.id, ...prev.recentIds.filter((id) => id !== item.id)].slice(0, 40),
+      }));
+    },
+    [engine, persistPlaybackState, playbackRate],
+  );
+
+  const playTracks = useCallback(
+    async (items: MediaItem[], startIndex = 0, goToStageIfVideo = true) => {
+      if (items.length === 0) return;
+      const safeIdx = Math.max(0, Math.min(startIndex, items.length - 1));
+      const target = items[safeIdx];
+      setQueue(items);
+      setCurrentIndex(safeIdx);
+      if (goToStageIfVideo && target.kind === 'video') {
+        navigate('now-playing');
+      }
+      await loadAndPlayItem(target);
+    },
+    [loadAndPlayItem, navigate],
+  );
+
+  const playNext = useCallback(async () => {
+    if (queue.length === 0) return;
+    const { repeatMode, shuffle } = playbackStateRef.current;
+    if (repeatMode === 'one' && currentTrack) {
+      engine.seek(0);
+      await engine.play();
+      return;
+    }
+
+    let nextIdx = currentIndex + 1;
+    if (shuffle && queue.length > 1) {
+      let rand = Math.floor(Math.random() * queue.length);
+      if (rand === currentIndex) rand = (currentIndex + 1) % queue.length;
+      nextIdx = rand;
+    } else if (nextIdx >= queue.length) {
+      if (repeatMode === 'all') {
+        nextIdx = 0;
+      } else {
+        setIsPlaying(false);
+        return;
+      }
+    }
+
+    setCurrentIndex(nextIdx);
+    await loadAndPlayItem(queue[nextIdx]);
+  }, [currentIndex, currentTrack, engine, loadAndPlayItem, queue]);
+
+  const playPrev = useCallback(async () => {
+    if (queue.length === 0) return;
+    if (engine.getCurrentTime() > 4) {
+      engine.seek(0);
+      return;
+    }
+    const prevIdx = currentIndex - 1 >= 0 ? currentIndex - 1 : queue.length - 1;
+    setCurrentIndex(prevIdx);
+    await loadAndPlayItem(queue[prevIdx]);
+  }, [currentIndex, engine, loadAndPlayItem, queue]);
+
+  const togglePlayPause = useCallback(async () => {
+    if (!currentTrack) return;
+    if (engine.isPaused()) {
+      await engine.play();
+    } else {
+      await engine.pause();
+    }
+  }, [currentTrack, engine]);
+
+  const seek = useCallback(
+    (sec: number) => {
+      engine.seek(sec);
+      setCurrentTime(sec);
+    },
+    [engine],
+  );
+
+  // Subscribe to PlaybackEngine events & auto-save video resume position
+  const lastResumeSaveRef = useRef<number>(0);
+  useEffect(() => {
+    const unsubs = [
+      engine.on('timeupdate', () => {
+        const t = engine.getCurrentTime();
+        const d = engine.getDuration();
+        setCurrentTime(t);
+        if (currentTrack && ((currentTrack.kind === 'video' && d > 300) || d > 900)) {
+          const now = Date.now();
+          if (now - lastResumeSaveRef.current > 4000) {
+            lastResumeSaveRef.current = now;
+            persistPlaybackState((prev) => {
+              const nextMap = { ...prev.resumePositions };
+              if (d > 0 && t > d - 15) {
+                delete nextMap[currentTrack.id];
+              } else if (t > 5) {
+                nextMap[currentTrack.id] = Math.floor(t);
+              }
+              return { ...prev, resumePositions: nextMap };
+            });
+          }
+        }
+      }),
+      engine.on('durationchange', () => setDuration(engine.getDuration())),
+      engine.on('playing', () => setIsPlaying(true)),
+      engine.on('pause', () => setIsPlaying(false)),
+      engine.on('ended', () => {
+        if (currentTrack) {
+          persistPlaybackState((prev) => {
+            if (!(currentTrack.id in prev.resumePositions)) return prev;
+            const nextMap = { ...prev.resumePositions };
+            delete nextMap[currentTrack.id];
+            return { ...prev, resumePositions: nextMap };
+          });
+        }
+        void playNext();
+      }),
+      engine.on('error', (payload) => {
+        const info = payload as PlaybackErrorInfo | undefined;
+        setPlaybackError(info?.message ?? '播放失败，请检查文件格式或路径是否存在。');
+        setIsPlaying(false);
+      }),
+    ];
+    return () => unsubs.forEach((u) => u());
+  }, [currentTrack, engine, persistPlaybackState, playNext]);
+
+  // Windows SMTC MediaSession integration
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    if (!currentTrack) {
+      navigator.mediaSession.metadata = null;
+      return;
+    }
+
+    const coverUrl = buildCoverUrl(currentTrack.coverHash);
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: currentTrack.title,
+      artist: currentTrack.artist,
+      album: currentTrack.album,
+      artwork: coverUrl ? [{ src: coverUrl, sizes: '512x512', type: 'image/jpeg' }] : [],
+    });
+
+    navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+    navigator.mediaSession.setActionHandler('play', () => void togglePlayPause());
+    navigator.mediaSession.setActionHandler('pause', () => void togglePlayPause());
+    navigator.mediaSession.setActionHandler('previoustrack', () => void playPrev());
+    navigator.mediaSession.setActionHandler('nexttrack', () => void playNext());
+    navigator.mediaSession.setActionHandler('seekto', (details) => {
+      if (typeof details.seekTime === 'number') seek(details.seekTime);
+    });
+  }, [currentTrack, isPlaying, playNext, playPrev, seek, togglePlayPause]);
+
+  // Lyrics parsing & active line computation
+  const parsedLyrics = useMemo(() => parseLrc(lyricsResult?.rawText), [lyricsResult?.rawText]);
+  const currentLyricOffsetMs = currentTrack
+    ? playbackState.lyricOffsetsMs[currentTrack.id] ?? 0
+    : 0;
+  const activeLyricIndex = useMemo(() => {
+    if (!parsedLyrics.synced) return -1;
+    return findActiveLyricIndex(parsedLyrics.lines, currentTime * 1000 + currentLyricOffsetMs);
+  }, [parsedLyrics, currentTime, currentLyricOffsetMs]);
+
+  // Volume / Repeat / Shuffle / Rate
+  const setVolume = useCallback(
+    (vol: number) => {
+      const clamped = Math.max(0, Math.min(1, vol));
+      engine.setVolume(clamped);
+      if (clamped > 0 && playbackStateRef.current.lastMuted) {
+        engine.setMuted(false);
+      }
+      persistPlaybackState((prev) => ({
+        ...prev,
+        lastVolume: clamped,
+        lastMuted: clamped === 0 ? true : false,
+      }));
+    },
+    [engine, persistPlaybackState],
+  );
+
+  const toggleMute = useCallback(() => {
+    const nextMuted = !playbackStateRef.current.lastMuted;
+    engine.setMuted(nextMuted);
+    persistPlaybackState((prev) => ({ ...prev, lastMuted: nextMuted }));
+  }, [engine, persistPlaybackState]);
+
+  const cycleRepeatMode = useCallback(() => {
+    const order: RepeatMode[] = ['off', 'all', 'one'];
+    persistPlaybackState((prev) => {
+      const next = order[(order.indexOf(prev.repeatMode) + 1) % order.length];
+      return { ...prev, repeatMode: next };
+    });
+  }, [persistPlaybackState]);
+
+  const toggleShuffle = useCallback(() => {
+    persistPlaybackState((prev) => ({ ...prev, shuffle: !prev.shuffle }));
+  }, [persistPlaybackState]);
+
+  const setRate = useCallback(
+    (rate: number) => {
+      setPlaybackRate(rate);
+      engine.setPlaybackRate(rate);
+    },
+    [engine],
+  );
+
+  // Queue operations
+  const enqueueTracks = useCallback((items: MediaItem[]) => {
+    if (items.length === 0) return;
+    setQueue((prev) => {
+      if (prev.length === 0) {
+        setCurrentIndex(0);
+        void loadAndPlayItem(items[0]);
+        return items;
+      }
+      return [...prev, ...items];
+    });
+  }, [loadAndPlayItem]);
+
+  const removeFromQueue = useCallback((idx: number) => {
+    setQueue((prev) => {
+      const next = prev.filter((_, i) => i !== idx);
+      if (idx < currentIndex) {
+        setCurrentIndex((ci) => Math.max(0, ci - 1));
+      } else if (idx === currentIndex) {
+        if (next.length === 0) {
+          setCurrentIndex(-1);
+          void engine.pause();
+        } else {
+          const newIdx = Math.min(idx, next.length - 1);
+          setCurrentIndex(newIdx);
+          void loadAndPlayItem(next[newIdx]);
+        }
+      }
+      return next;
+    });
+  }, [currentIndex, engine, loadAndPlayItem]);
+
+  const moveQueueItem = useCallback((from: number, to: number) => {
+    setQueue((prev) => {
+      if (to < 0 || to >= prev.length || from === to) return prev;
+      const copy = [...prev];
+      const [moved] = copy.splice(from, 1);
+      copy.splice(to, 0, moved);
+
+      setCurrentIndex((ci) => {
+        if (ci === from) return to;
+        if (from < ci && to >= ci) return ci - 1;
+        if (from > ci && to <= ci) return ci + 1;
+        return ci;
+      });
+      return copy;
+    });
+  }, []);
+
+  const clearQueue = useCallback(() => {
+    setQueue([]);
+    setCurrentIndex(-1);
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setDuration(0);
+    engine.destroy();
+  }, [engine]);
+
+  const toggleFavorite = useCallback(
+    (trackId: string) => {
+      persistPlaybackState((prev) => {
+        const exists = prev.favorites.includes(trackId);
+        return {
+          ...prev,
+          favorites: exists
+            ? prev.favorites.filter((id) => id !== trackId)
+            : [trackId, ...prev.favorites],
+        };
+      });
+    },
+    [persistPlaybackState],
+  );
+
+  // Library, Settings, Lyrics, Subtitles, Playlists
+  const openLocalFiles = useCallback(async () => {
+    const items = await window.lightPlayer.openFiles();
+    if (items.length > 0) {
+      await playTracks(items, 0, true);
+    }
+  }, [playTracks]);
+
+  const addLibraryFolder = useCallback(async () => {
+    const res = await window.lightPlayer.addFolder();
+    if (res) {
+      setRoots(res.roots);
+      setTracks(res.tracks);
+      if (res.roots.length > 0) {
+        setActiveFolderPath(res.roots[res.roots.length - 1].path);
+        navigate('folders');
+      }
+    }
+  }, [navigate]);
+
+  const removeLibraryRoot = useCallback(async (rootId: string) => {
+    const res = await window.lightPlayer.removeRoot(rootId);
+    setRoots(res.roots);
+    setTracks(res.tracks);
+  }, []);
+
+  const togglePinRoot = useCallback(async (rootId: string) => {
+    const nextRoots = await window.lightPlayer.togglePinRoot(rootId);
+    setRoots(nextRoots);
+  }, []);
+
+  const rescanLibrary = useCallback(async () => {
+    const res = await window.lightPlayer.scanLibrary();
+    setRoots(res.roots);
+    setTracks(res.tracks);
+  }, []);
+
+  const updateSettings = useCallback(async (patch: Partial<AppSettings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      void window.lightPlayer.saveSettings(next);
+      return next;
+    });
+  }, []);
+
+  const bindCustomLyrics = useCallback(
+    async (providedPath?: string) => {
+      if (!currentTrack) return;
+      const lrcPath = providedPath ?? (await window.lightPlayer.pickLyricsFile());
+      if (!lrcPath) return;
+      const res = await window.lightPlayer.bindLyricsFile(currentTrack.id, currentTrack.path, lrcPath);
+      setLyricsResult(res);
+      persistPlaybackState((prev) => ({
+        ...prev,
+        customLyricBindings: {
+          ...prev.customLyricBindings,
+          [currentTrack.id]: lrcPath,
+        },
+      }));
+    },
+    [currentTrack, persistPlaybackState],
+  );
+
+  const adjustLyricOffset = useCallback(
+    (deltaMs: number, reset = false) => {
+      if (!currentTrack) return;
+      persistPlaybackState((prev) => {
+        const nextVal = reset ? 0 : (prev.lyricOffsetsMs[currentTrack.id] ?? 0) + deltaMs;
+        return {
+          ...prev,
+          lyricOffsetsMs: {
+            ...prev.lyricOffsetsMs,
+            [currentTrack.id]: nextVal,
+          },
+        };
+      });
+    },
+    [currentTrack, persistPlaybackState],
+  );
+
+  const pickSubtitle = useCallback(async () => {
+    const sub = await window.lightPlayer.pickSubtitleFile();
+    if (!sub) return;
+    setActiveSubtitle(sub);
+    setSubtitleEnabled(true);
+    engine.setSubtitleTrack({ label: sub.label, vttContent: sub.vttContent });
+    engine.setSubtitleEnabled(true);
+  }, [engine]);
+
+  const toggleSubtitleEnabled = useCallback(() => {
+    setSubtitleEnabled((prev) => {
+      const next = !prev;
+      engine.setSubtitleEnabled(next);
+      return next;
+    });
+  }, [engine]);
+
+  const createPlaylist = useCallback((name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setPlaylists((prev) => {
+      const next: Playlist[] = [
+        ...prev,
+        {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          name: trimmed,
+          itemIds: [],
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        },
+      ];
+      void window.lightPlayer.savePlaylists(next);
+      return next;
+    });
+  }, []);
+
+  const renamePlaylist = useCallback((id: string, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setPlaylists((prev) => {
+      const next = prev.map((p) => (p.id === id ? { ...p, name: trimmed, updatedAt: Date.now() } : p));
+      void window.lightPlayer.savePlaylists(next);
+      return next;
+    });
+  }, []);
+
+  const deletePlaylist = useCallback((id: string) => {
+    setPlaylists((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      void window.lightPlayer.savePlaylists(next);
+      return next;
+    });
+  }, []);
+
+  const addToPlaylist = useCallback((playlistId: string, itemIds: string[]) => {
+    setPlaylists((prev) => {
+      const next = prev.map((p) => {
+        if (p.id !== playlistId) return p;
+        const merged = Array.from(new Set([...p.itemIds, ...itemIds]));
+        return { ...p, itemIds: merged, updatedAt: Date.now() };
+      });
+      void window.lightPlayer.savePlaylists(next);
+      return next;
+    });
+  }, []);
+
+  const removeFromPlaylist = useCallback((playlistId: string, itemId: string) => {
+    setPlaylists((prev) => {
+      const next = prev.map((p) => {
+        if (p.id !== playlistId) return p;
+        return { ...p, itemIds: p.itemIds.filter((x) => x !== itemId), updatedAt: Date.now() };
+      });
+      void window.lightPlayer.savePlaylists(next);
+      return next;
+    });
+  }, []);
+
+  const refreshCacheStats = useCallback(async () => {
+    const stats = await window.lightPlayer.getCacheStats();
+    setCacheStats(stats);
+  }, []);
+
+  const clearCache = useCallback(async () => {
+    const stats = await window.lightPlayer.clearCache();
+    setCacheStats(stats);
+  }, []);
+
+  const toggleCompactMode = useCallback(async () => {
+    const next = !compactMode;
+    setCompactMode(next);
+    await window.lightPlayer.windowControl({
+      type: 'setCompactMode',
+      enabled: next,
+      kind: currentTrack?.kind ?? 'audio',
+    });
+  }, [compactMode, currentTrack?.kind]);
+
+  const toggleFullscreen = useCallback(() => {
+    if (!document.fullscreenElement) {
+      void document.documentElement.requestFullscreen();
+    } else {
+      void document.exitFullscreen();
+    }
+  }, []);
+
+  const attachVideoHost = useCallback(
+    (el: HTMLElement | null) => {
+      engine.attachVideoHost(el);
+    },
+    [engine],
+  );
+
+  // Drag & Drop handler (supports media files + .lrc + .srt/.vtt)
+  const handleDroppedFiles = useCallback(
+    async (files: FileList) => {
+      const paths: string[] = [];
+      for (let i = 0; i < files.length; i++) {
+        const fp = window.lightPlayer.getPathForFile(files[i]);
+        if (fp) paths.push(fp);
+      }
+      if (paths.length === 0) return;
+
+      const lrcFiles = paths.filter((p) => /\.(lrc|txt)$/i.test(p));
+      if (lrcFiles.length > 0 && currentTrack?.kind === 'audio') {
+        await bindCustomLyrics(lrcFiles[0]);
+      }
+
+      const subFiles = paths.filter((p) => /\.(srt|vtt)$/i.test(p));
+      if (subFiles.length > 0 && currentTrack?.kind === 'video') {
+        const sub = await window.lightPlayer.loadSubtitleFile(subFiles[0]);
+        if (sub) {
+          setActiveSubtitle(sub);
+          setSubtitleEnabled(true);
+          engine.setSubtitleTrack({ label: sub.label, vttContent: sub.vttContent });
+          engine.setSubtitleEnabled(true);
+        }
+      }
+
+      const mediaPaths = paths.filter((p) => !/\.(lrc|txt|srt|vtt)$/i.test(p));
+      if (mediaPaths.length > 0) {
+        const inspected = await window.lightPlayer.inspectPaths(mediaPaths);
+        if (inspected.length > 0) {
+          await playTracks(inspected, 0, true);
+        }
+      }
+    },
+    [bindCustomLyrics, currentTrack?.kind, engine, playTracks],
+  );
+
+  // Global keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        if (e.key === 'Escape') (e.target as HTMLElement).blur();
+        return;
+      }
+
+      if (e.ctrlKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        const input = document.getElementById('lp-global-search');
+        input?.focus();
+        return;
+      }
+
+      switch (e.code) {
+        case 'Space':
+          e.preventDefault();
+          void togglePlayPause();
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          seek(Math.max(0, engine.getCurrentTime() - 5));
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          seek(engine.getCurrentTime() + 5);
+          break;
+        case 'ArrowUp':
+          e.preventDefault();
+          setVolume(playbackStateRef.current.lastVolume + 0.05);
+          break;
+        case 'ArrowDown':
+          e.preventDefault();
+          setVolume(playbackStateRef.current.lastVolume - 0.05);
+          break;
+        case 'KeyM':
+          toggleMute();
+          break;
+        case 'KeyF':
+          if (currentTrack?.kind === 'video' && activeView === 'now-playing') {
+            toggleFullscreen();
+          }
+          break;
+        case 'KeyL':
+          if (activeView === 'now-playing') {
+            setShowLyricsInStage((s) => !s);
+          } else {
+            void updateSettings({ showMiniLyricsInBar: !settings.showMiniLyricsInBar });
+          }
+          break;
+        case 'Escape':
+          if (isQueueOpen) setIsQueueOpen(false);
+          else if (document.fullscreenElement) void document.exitFullscreen();
+          break;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    activeView,
+    currentTrack?.kind,
+    engine,
+    isQueueOpen,
+    seek,
+    setVolume,
+    settings.showMiniLyricsInBar,
+    toggleFullscreen,
+    toggleMute,
+    togglePlayPause,
+    updateSettings,
+  ]);
+
+  const value: PlayerContextValue = {
+    activeView,
+    navigate,
+    goBack,
+    canGoBack: navHistory.length > 1,
+    searchQuery,
+    setSearchQuery,
+    activeFolderPath,
+    setActiveFolderPath,
+
+    tracks,
+    roots,
+    playlists,
+    settings,
+    playbackState,
+    scanProgress,
+    cacheStats,
+
+    queue,
+    currentIndex,
+    currentTrack,
+    isPlaying,
+    currentTime,
+    duration,
+    playbackRate,
+    playbackError,
+    clearPlaybackError: () => setPlaybackError(null),
+
+    lyricsResult,
+    parsedLyrics,
+    activeLyricIndex,
+    currentLyricOffsetMs,
+    activeSubtitle,
+    subtitleEnabled,
+
+    isQueueOpen,
+    setIsQueueOpen,
+    compactMode,
+    toggleCompactMode,
+    isMaximized,
+    isFullscreen,
+    toggleFullscreen,
+    showLyricsInStage,
+    setShowLyricsInStage,
+    attachVideoHost,
+
+    playTracks,
+    togglePlayPause,
+    playNext,
+    playPrev,
+    seek,
+    setVolume,
+    toggleMute,
+    cycleRepeatMode,
+    toggleShuffle,
+    setRate,
+    enqueueTracks,
+    removeFromQueue,
+    moveQueueItem,
+    clearQueue,
+    toggleFavorite,
+
+    openLocalFiles,
+    addLibraryFolder,
+    removeLibraryRoot,
+    togglePinRoot,
+    rescanLibrary,
+    updateSettings,
+    bindCustomLyrics,
+    adjustLyricOffset,
+    pickSubtitle,
+    toggleSubtitleEnabled,
+    createPlaylist,
+    renamePlaylist,
+    deletePlaylist,
+    addToPlaylist,
+    removeFromPlaylist,
+    refreshCacheStats,
+    clearCache,
+    handleDroppedFiles,
+  };
+
+  return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
+};
+
+export function usePlayer(): PlayerContextValue {
+  const ctx = useContext(PlayerContext);
+  if (!ctx) throw new Error('usePlayer must be used inside PlayerProvider');
+  return ctx;
+}

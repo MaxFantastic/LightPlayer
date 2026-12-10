@@ -1,0 +1,119 @@
+export type MediaKind = 'audio' | 'video';
+
+export type ThemeMode = 'dark' | 'light' | 'system';
+export type GlassMode = 'liquid' | 'lite';
+export type RepeatMode = 'off' | 'all' | 'one';
+
+export interface LibraryRoot {
+  id: string;
+  path: string;
+  label: string;
+  pinned?: boolean;
+  addedAt: number;
+}
+
+export interface MediaItem {
+  id: string;
+  path: string;
+  kind: MediaKind;
+  fileName: string;
+  dirPath: string;
+  ext: string;
+  size: number;
+  mtimeMs: number;
+  durationSec: number;
+  title: string;
+  artist: string;
+  album: string;
+  trackNo?: number;
+  coverHash?: string;
+  hasEmbeddedLyrics?: boolean;
+}
+
+export interface FolderEntry {
+  name: string;
+  path: string;
+  itemCount: number;
+}
+
+export interface BreadcrumbSegment {
+  label: string;
+  path: string;
+}
+
+export interface FolderEntriesResult {
+  dirPath: string;
+  rootPath: string | null;
+  breadcrumbs: BreadcrumbSegment[];
+  folders: FolderEntry[];
+  items: MediaItem[];
+}
+
+export type LyricsSource = 'custom' | 'embedded' | 'sidecar' | 'none';
+
+export interface LyricsResult {
+  trackId: string;
+  source: LyricsSource;
+  rawText: string | null;
+  filePath?: string;
+}
+
+export interface SubtitleResult {
+  filePath: string;
+  label: string;
+  vttContent: string;
+}
+
+export interface Playlist {
+  id: string;
+  name: string;
+  itemIds: string[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AppSettings {
+  schemaVersion: number;
+  theme: ThemeMode;
+  glassMode: GlassMode;
+  libraryRoots: LibraryRoot[];
+  sidebarCollapsed: boolean;
+  showMiniLyricsInBar: boolean;
+}
+
+export interface PlaybackPersistedState {
+  schemaVersion: number;
+  recentIds: string[];
+  favorites: string[];
+  resumePositions: Record<string, number>;
+  lyricOffsetsMs: Record<string, number>;
+  customLyricBindings: Record<string, string>;
+  lastVolume: number;
+  lastMuted: boolean;
+  repeatMode: RepeatMode;
+  shuffle: boolean;
+}
+
+export interface LibrarySnapshot {
+  roots: LibraryRoot[];
+  tracks: MediaItem[];
+}
+
+export interface ScanProgress {
+  scanning: boolean;
+  processed: number;
+  total: number;
+  currentDir?: string;
+}
+
+export interface CacheStats {
+  coverCount: number;
+  totalBytes: number;
+  cacheDir: string;
+}
+
+export interface StoreBundle {
+  settings: AppSettings;
+  playlists: Playlist[];
+  playbackState: PlaybackPersistedState;
+}

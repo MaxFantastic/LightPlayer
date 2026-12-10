@@ -1,0 +1,154 @@
+/* iOS Liquid Glass material primitives with directional specular rim & refraction */
+
+.glass-shell {
+  position: relative;
+  background: var(--glass-surface);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border-radius: var(--radius-shell);
+  box-shadow: var(--glass-shadow), var(--glass-inner-glow);
+  border: 1px solid var(--glass-border-side);
+  border-top-color: var(--glass-border-top);
+  border-bottom-color: var(--glass-border-bottom);
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease;
+}
+
+.glass-card {
+  position: relative;
+  background: var(--glass-surface);
+  backdrop-filter: blur(calc(var(--glass-blur) * 0.72)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 0.72)) saturate(var(--glass-saturate));
+  border-radius: var(--radius-card);
+  border: 1px solid var(--glass-border-side);
+  border-top-color: var(--glass-border-top);
+  box-shadow: var(--glass-inner-glow);
+  transition:
+    background-color 180ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    border-color 180ms ease;
+}
+
+.glass-card-interactive:hover {
+  background: var(--glass-surface-hover);
+  transform: translateY(-2px);
+}
+
+.glass-pill {
+  background: var(--glass-surface-strong);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--glass-border-side);
+  border-top-color: var(--glass-border-top);
+  box-shadow: var(--glass-inner-glow);
+}
+
+.glass-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--glass-border-side);
+  border-top-color: var(--glass-border-top);
+  background: var(--glass-surface-strong);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: var(--glass-inner-glow);
+  transition:
+    background-color 150ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease;
+}
+
+.glass-button:hover {
+  background: var(--glass-surface-active);
+  transform: translateY(-1px);
+}
+
+.glass-button:active {
+  transform: scale(0.96);
+}
+
+.glass-button-primary {
+  background: linear-gradient(
+    145deg,
+    rgba(var(--accent-rgb), 0.9),
+    rgba(var(--accent-rgb), 0.68)
+  );
+  border-color: rgba(255, 255, 255, 0.38);
+  color: #ffffff;
+}
+
+.glass-button-primary:hover {
+  background: linear-gradient(
+    145deg,
+    rgba(var(--accent-rgb), 1),
+    rgba(var(--accent-rgb), 0.78)
+  );
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease;
+}
+
+.icon-btn:hover {
+  background: var(--glass-surface-hover);
+  color: var(--text-primary);
+  border-color: var(--glass-border-side);
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+}
+
+.icon-btn.is-active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+
+.glass-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px 0 34px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--glass-border-side);
+  border-top-color: var(--glass-border-top);
+  background: var(--glass-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.glass-input::placeholder {
+  color: var(--text-muted);
+}
+
+.glass-input:focus {
+  background: var(--glass-surface-strong);
+  border-color: rgba(var(--accent-rgb), 0.6);
+}

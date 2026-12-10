@@ -1,0 +1,72 @@
+:root {
+  /* Concentric Liquid Glass Radius System */
+  --radius-shell: 22px;
+  --radius-card: 16px;
+  --radius-item: 12px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+
+  /* Typography (Windows 11 + CJK clean hierarchy) */
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  --font-mono: 'Cascadia Mono', 'Consolas', monospace;
+
+  /* Ambient dynamic colors updated from album art */
+  --ambient-1: 56, 139, 253;
+  --ambient-2: 132, 94, 247;
+  --ambient-3: 32, 201, 151;
+
+  /* Default: Dark Liquid Glass */
+  --bg-base: #07090e;
+  --bg-elevated: rgba(18, 22, 32, 0.56);
+  --glass-surface: rgba(255, 255, 255, 0.068);
+  --glass-surface-strong: rgba(255, 255, 255, 0.11);
+  --glass-surface-hover: rgba(255, 255, 255, 0.12);
+  --glass-surface-active: rgba(255, 255, 255, 0.18);
+  --glass-border-top: rgba(255, 255, 255, 0.28);
+  --glass-border-side: rgba(255, 255, 255, 0.11);
+  --glass-border-bottom: rgba(255, 255, 255, 0.05);
+  --glass-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+  --glass-shadow: 0 18px 46px rgba(0, 0, 0, 0.48), 0 2px 10px rgba(0, 0, 0, 0.28);
+
+  --glass-blur: 32px;
+  --glass-saturate: 185%;
+
+  --text-primary: rgba(255, 255, 255, 0.95);
+  --text-secondary: rgba(235, 240, 255, 0.66);
+  --text-muted: rgba(220, 228, 248, 0.42);
+  --accent-rgb: var(--ambient-1);
+  --accent: rgb(var(--accent-rgb));
+  --accent-soft: rgba(var(--accent-rgb), 0.22);
+  --danger: #ff5c6c;
+  --success: #38d996;
+
+  --sidebar-width: 248px;
+  --sidebar-collapsed-width: 72px;
+  --titlebar-height: 44px;
+  --transport-height: 86px;
+}
+
+[data-theme='light'] {
+  --bg-base: #eef2f8;
+  --bg-elevated: rgba(255, 255, 255, 0.62);
+  --glass-surface: rgba(255, 255, 255, 0.56);
+  --glass-surface-strong: rgba(255, 255, 255, 0.76);
+  --glass-surface-hover: rgba(255, 255, 255, 0.82);
+  --glass-surface-active: rgba(255, 255, 255, 0.94);
+  --glass-border-top: rgba(255, 255, 255, 0.95);
+  --glass-border-side: rgba(255, 255, 255, 0.65);
+  --glass-border-bottom: rgba(15, 23, 42, 0.08);
+  --glass-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(15, 23, 42, 0.05);
+  --glass-shadow: 0 16px 38px rgba(15, 23, 42, 0.11), 0 2px 8px rgba(15, 23, 42, 0.06);
+
+  --text-primary: rgba(15, 23, 42, 0.94);
+  --text-secondary: rgba(30, 41, 59, 0.68);
+  --text-muted: rgba(51, 65, 85, 0.48);
+  --accent-soft: rgba(var(--accent-rgb), 0.16);
+}
+
+[data-glass='lite'] {
+  --glass-blur: 12px;
+  --glass-saturate: 130%;
+}

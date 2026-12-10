@@ -1,0 +1,309 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Captions,
+  Disc3,
+  FileText,
+  Maximize2,
+  Mic2,
+  Music,
+  RotateCcw,
+} from 'lucide-react';
+import { usePlayer } from '../state/PlayerContext';
+import { buildCoverUrl } from '../utils/format';
+
+interface NowPlayingViewProps {
+  onVideoActivityChange?: (idleHidden: boolean) => void;
+}
+
+export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityChange }) => {
+  const {
+    currentTrack,
+    lyricsResult,
+    parsedLyrics,
+    activeLyricIndex,
+    currentLyricOffsetMs,
+    showLyricsInStage,
+    setShowLyricsInStage,
+    seek,
+    bindCustomLyrics,
+    adjustLyricOffset,
+    attachVideoHost,
+    toggleFullscreen,
+    activeSubtitle,
+    subtitleEnabled,
+    toggleSubtitleEnabled,
+    pickSubtitle,
+    openLocalFiles,
+  } = usePlayer();
+
+  const videoHostRef = useRef<HTMLDivElement | null>(null);
+  const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
+  const lineRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [userScrolling, setUserScrolling] = useState(false);
+  const scrollCooldownRef = useRef<number | null>(null);
+  const idleTimerRef = useRef<number | null>(null);
+
+  const isVideo = currentTrack?.kind === 'video';
+  const coverUrl = buildCoverUrl(currentTrack?.coverHash);
+
+  // Mount video DOM element when playing video in stage
+  useEffect(() => {
+    if (isVideo && videoHostRef.current) {
+      attachVideoHost(videoHostRef.current);
+    }
+  }, [isVideo, attachVideoHost, currentTrack?.id]);
+
+  // Video mouse idle auto-hide (2 seconds)
+  useEffect(() => {
+    if (!isVideo) {
+      onVideoActivityChange?.(false);
+      return;
+    }
+
+    const wakeUp = () => {
+      onVideoActivityChange?.(false);
+      if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = window.setTimeout(() => {
+        onVideoActivityChange?.(true);
+      }, 2000);
+    };
+
+    wakeUp();
+    window.addEventListener('mousemove', wakeUp);
+    window.addEventListener('keydown', wakeUp);
+    return () => {
+      if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+      window.removeEventListener('mousemove', wakeUp);
+      window.removeEventListener('keydown', wakeUp);
+      onVideoActivityChange?.(false);
+    };
+  }, [isVideo, onVideoActivityChange]);
+
+  // Smoothly auto-scroll lyrics unless user is manually scrolling
+  useEffect(() => {
+    if (userScrolling || !parsedLyrics.synced || activeLyricIndex < 0) return;
+    const el = lineRefs.current[activeLyricIndex];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [activeLyricIndex, parsedLyrics.synced, userScrolling]);
+
+  const handleManualScroll = () => {
+    setUserScrolling(true);
+    if (scrollCooldownRef.current) window.clearTimeout(scrollCooldownRef.current);
+    scrollCooldownRef.current = window.setTimeout(() => {
+      setUserScrolling(false);
+    }, 3000);
+  };
+
+  if (!currentTrack) {
+    return (
+      <div
+        className="view-scroll"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 14,
+          textAlign: 'center',
+        }}
+      >
+        <Disc3 size={52} style={{ color: 'var(--text-muted)' }} />
+        <div style={{ fontSize: 20, fontWeight: 600 }}>当前没有正在播放的媒体</div>
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+          打开本地音视频文件，或直接把文件拖进 LightPlayer 窗口即可播放
+        </div>
+        <button className="glass-button glass-button-primary" onClick={() => void openLocalFiles()}>
+          选择文件播放
+        </button>
+      </div>
+    );
+  }
+
+  if (isVideo) {
+    return (
+      <div className="video-stage" onDoubleClick={toggleFullscreen}>
+        <div ref={videoHostRef} className="video-host-mount" />
+
+        <div
+          style={{
+            position: 'absolute',
+            top: 56,
+            right: 20,
+            display: 'flex',
+            gap: 8,
+            opacity: 0.85,
+          }}
+        >
+          <button
+            className="glass-button"
+            style={{ background: 'rgba(12,16,26,0.65)', color: '#fff' }}
+            onClick={() => void pickSubtitle()}
+          >
+            <Captions size={14} />
+            <span>{activeSubtitle ? `字幕: ${activeSubtitle.label}` : '加载字幕 (.srt/.vtt)'}</span>
+          </button>
+          {activeSubtitle && (
+            <button
+              className="glass-button"
+              style={{ background: 'rgba(12,16,26,0.65)', color: '#fff' }}
+              onClick={toggleSubtitleEnabled}
+            >
+              {subtitleEnabled ? '隐藏字幕' : '显示字幕'}
+            </button>
+          )}
+          <button
+            className="glass-button"
+            style={{ background: 'rgba(12,16,26,0.65)', color: '#fff' }}
+            onClick={toggleFullscreen}
+          >
+            <Maximize2 size={14} />
+            <span>全屏</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const sourceLabel =
+    lyricsResult?.source === 'custom'
+      ? '手动关联 .lrc'
+      : lyricsResult?.source === 'embedded'
+        ? '内嵌歌词'
+        : lyricsResult?.source === 'sidecar'
+          ? '同目录 .lrc'
+          : '未找到本地歌词';
+
+  return (
+    <div className={`now-playing-audio${showLyricsInStage ? '' : ' is-cover-only'}`}>
+      <div className="cover-column">
+        <div className="hero-cover">
+          {coverUrl ? (
+            <img src={coverUrl} alt={currentTrack.title} />
+          ) : (
+            <Music size={72} style={{ color: 'var(--text-muted)' }} />
+          )}
+        </div>
+
+        <div style={{ textAlign: 'center', width: '100%' }}>
+          <div style={{ fontSize: 22, fontWeight: 700, fontFamily: 'var(--font-display)' }}>
+            {currentTrack.title}
+          </div>
+          <div style={{ fontSize: 14, color: 'var(--text-secondary)', marginTop: 4 }}>
+            {currentTrack.artist} · {currentTrack.album}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+          <button
+            className={`glass-button${showLyricsInStage ? ' glass-button-primary' : ''}`}
+            onClick={() => setShowLyricsInStage(!showLyricsInStage)}
+          >
+            <Mic2 size={14} />
+            <span>{showLyricsInStage ? '切换纯封面' : '显示沉浸歌词'}</span>
+          </button>
+
+          <button className="glass-button" onClick={() => void bindCustomLyrics()}>
+            <FileText size={14} />
+            <span>关联 .lrc 歌词</span>
+          </button>
+        </div>
+      </div>
+
+      {showLyricsInStage && (
+        <div className="lyrics-column">
+          <div className="lyrics-toolbar">
+            <span className="glass-pill" style={{ padding: '4px 12px', fontSize: 12, color: 'var(--text-secondary)' }}>
+              来源：{sourceLabel}
+              {currentLyricOffsetMs !== 0 && ` · 偏移 ${currentLyricOffsetMs > 0 ? '+' : ''}${(currentLyricOffsetMs / 1000).toFixed(1)}s`}
+            </span>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                className="glass-button"
+                style={{ padding: '4px 10px', fontSize: 12 }}
+                title="歌词提前 0.5 秒"
+                onClick={() => adjustLyricOffset(-500)}
+              >
+                -0.5s
+              </button>
+              <button
+                className="glass-button"
+                style={{ padding: '4px 10px', fontSize: 12 }}
+                title="歌词延后 0.5 秒"
+                onClick={() => adjustLyricOffset(500)}
+              >
+                +0.5s
+              </button>
+              {currentLyricOffsetMs !== 0 && (
+                <button
+                  className="icon-btn"
+                  style={{ width: 28, height: 28 }}
+                  title="重置歌词偏移"
+                  onClick={() => adjustLyricOffset(0, true)}
+                >
+                  <RotateCcw size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {parsedLyrics.lines.length === 0 ? (
+            <div
+              className="glass-card"
+              style={{
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 12,
+                padding: 28,
+                textAlign: 'center',
+              }}
+            >
+              <Mic2 size={36} style={{ color: 'var(--text-muted)' }} />
+              <div style={{ fontSize: 16, fontWeight: 600 }}>暂未匹配到歌词</div>
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)', maxWidth: 360 }}>
+                支持自动读取音频内嵌歌词，以及同目录下同名 `.lrc` 文件（UTF-8 / GBK 自动防乱码）。你也可以直接把 `.lrc` 拖进窗口。
+              </div>
+              <button className="glass-button glass-button-primary" onClick={() => void bindCustomLyrics()}>
+                手动选择 .lrc 歌词文件
+              </button>
+            </div>
+          ) : (
+            <div
+              ref={lyricsScrollRef}
+              className="lyrics-scroll"
+              onWheel={handleManualScroll}
+              onTouchMove={handleManualScroll}
+            >
+              {parsedLyrics.lines.map((line, idx) => {
+                const isActive = parsedLyrics.synced && idx === activeLyricIndex;
+                return (
+                  <div
+                    key={`${line.timeMs}-${idx}`}
+                    ref={(el) => {
+                      lineRefs.current[idx] = el;
+                    }}
+                    className={`lyric-line${isActive ? ' is-active' : ''}`}
+                    onClick={() => {
+                      if (parsedLyrics.synced) {
+                        seek(Math.max(0, (line.timeMs - currentLyricOffsetMs) / 1000));
+                        setUserScrolling(false);
+                      }
+                    }}
+                  >
+                    <div className="lyric-main-text">{line.text}</div>
+                    {line.translation && <div className="lyric-trans-text">{line.translation}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,89 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import {
+  AppSettings,
+  CacheStats,
+  FolderEntriesResult,
+  LibraryRoot,
+  LibrarySnapshot,
+  LyricsResult,
+  MediaItem,
+  PlaybackPersistedState,
+  Playlist,
+  ScanProgress,
+  StoreBundle,
+  SubtitleResult,
+} from './shared/types';
+
+export type WindowAction =
+  | { type: 'minimize' }
+  | { type: 'maximizeToggle' }
+  | { type: 'close' }
+  | { type: 'setCompactMode'; enabled: boolean; kind?: 'audio' | 'video' }
+  | { type: 'toggleAlwaysOnTop' }
+  | { type: 'getState' };
+
+export const lightPlayerApi = {
+  getPathForFile: (file: File): string => webUtils.getPathForFile(file),
+
+  openFiles: (): Promise<MediaItem[]> => ipcRenderer.invoke('dialog:openFiles'),
+  addFolder: (): Promise<LibrarySnapshot | null> => ipcRenderer.invoke('dialog:addFolder'),
+  pickLyricsFile: (): Promise<string | null> => ipcRenderer.invoke('dialog:pickLyrics'),
+  pickSubtitleFile: (): Promise<SubtitleResult | null> => ipcRenderer.invoke('dialog:pickSubtitle'),
+  revealInExplorer: (targetPath: string): Promise<boolean> =>
+    ipcRenderer.invoke('shell:revealInExplorer', targetPath),
+
+  getLibrarySnapshot: (): Promise<LibrarySnapshot> => ipcRenderer.invoke('library:getSnapshot'),
+  removeRoot: (rootId: string): Promise<LibrarySnapshot> =>
+    ipcRenderer.invoke('library:removeRoot', rootId),
+  togglePinRoot: (rootId: string): Promise<LibraryRoot[]> =>
+    ipcRenderer.invoke('library:togglePinRoot', rootId),
+  scanLibrary: (): Promise<LibrarySnapshot> => ipcRenderer.invoke('library:scan'),
+  onScanProgress: (cb: (progress: ScanProgress) => void): (() => void) => {
+    const handler = (_evt: Electron.IpcRendererEvent, progress: ScanProgress) => cb(progress);
+    ipcRenderer.on('library:scanProgress', handler);
+    return () => ipcRenderer.removeListener('library:scanProgress', handler);
+  },
+
+  listFolderEntries: (dirPath: string, flatten: boolean): Promise<FolderEntriesResult> =>
+    ipcRenderer.invoke('folder:listEntries', dirPath, flatten),
+  inspectPaths: (paths: string[]): Promise<MediaItem[]> =>
+    ipcRenderer.invoke('media:inspectPaths', paths),
+
+  resolveLyrics: (trackId: string, trackPath: string): Promise<LyricsResult> =>
+    ipcRenderer.invoke('lyrics:resolve', trackId, trackPath),
+  bindLyricsFile: (trackId: string, trackPath: string, lrcPath: string): Promise<LyricsResult> =>
+    ipcRenderer.invoke('lyrics:bindFile', trackId, trackPath, lrcPath),
+
+  autoFindSubtitle: (videoPath: string): Promise<SubtitleResult | null> =>
+    ipcRenderer.invoke('subtitle:autoFind', videoPath),
+  loadSubtitleFile: (subPath: string): Promise<SubtitleResult | null> =>
+    ipcRenderer.invoke('subtitle:loadFile', subPath),
+
+  getStoreBundle: (): Promise<StoreBundle> => ipcRenderer.invoke('store:getAll'),
+  saveSettings: (settings: AppSettings): Promise<AppSettings> =>
+    ipcRenderer.invoke('store:saveSettings', settings),
+  savePlaylists: (playlists: Playlist[]): Promise<Playlist[]> =>
+    ipcRenderer.invoke('store:savePlaylists', playlists),
+  savePlaybackState: (state: PlaybackPersistedState): Promise<PlaybackPersistedState> =>
+    ipcRenderer.invoke('store:savePlaybackState', state),
+
+  getCacheStats: (): Promise<CacheStats> => ipcRenderer.invoke('cache:getStats'),
+  clearCache: (): Promise<CacheStats> => ipcRenderer.invoke('cache:clear'),
+
+  windowControl: (
+    action: WindowAction,
+  ): Promise<{ isMaximized: boolean; isAlwaysOnTop: boolean }> =>
+    ipcRenderer.invoke('window:control', action),
+  onWindowStateChange: (
+    cb: (state: { isMaximized: boolean }) => void,
+  ): (() => void) => {
+    const handler = (_evt: Electron.IpcRendererEvent, state: { isMaximized: boolean }) =>
+      cb(state);
+    ipcRenderer.on('window:stateChange', handler);
+    return () => ipcRenderer.removeListener('window:stateChange', handler);
+  },
+};
+
+export type LightPlayerAPI = typeof lightPlayerApi;
+
+contextBridge.exposeInMainWorld('lightPlayer', lightPlayerApi);

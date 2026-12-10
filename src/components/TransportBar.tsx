@@ -1,0 +1,286 @@
+import React from 'react';
+import {
+  Captions,
+  Film,
+  Heart,
+  ListOrdered,
+  Maximize2,
+  Mic2,
+  Music,
+  Pause,
+  PictureInPicture2,
+  Play,
+  Repeat,
+  Repeat1,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { usePlayer } from '../state/PlayerContext';
+import { buildCoverUrl, formatDuration } from '../utils/format';
+
+interface TransportBarProps {
+  overlay?: boolean;
+  autoHidden?: boolean;
+}
+
+const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden }) => {
+  const {
+    currentTrack,
+    isPlaying,
+    currentTime,
+    duration,
+    playbackState,
+    playbackRate,
+    parsedLyrics,
+    activeLyricIndex,
+    settings,
+    activeView,
+    navigate,
+    togglePlayPause,
+    playNext,
+    playPrev,
+    seek,
+    setVolume,
+    toggleMute,
+    cycleRepeatMode,
+    toggleShuffle,
+    setRate,
+    toggleFavorite,
+    isQueueOpen,
+    setIsQueueOpen,
+    showLyricsInStage,
+    setShowLyricsInStage,
+    activeSubtitle,
+    subtitleEnabled,
+    toggleSubtitleEnabled,
+    pickSubtitle,
+    toggleFullscreen,
+    toggleCompactMode,
+  } = usePlayer();
+
+  const coverUrl = buildCoverUrl(currentTrack?.coverHash);
+  const isFav = currentTrack ? playbackState.favorites.includes(currentTrack.id) : false;
+  const activeLyricText =
+    currentTrack?.kind === 'audio' &&
+    settings.showMiniLyricsInBar &&
+    activeLyricIndex >= 0 &&
+    activeLyricIndex < parsedLyrics.lines.length
+      ? parsedLyrics.lines[activeLyricIndex].text
+      : null;
+
+  const nextSpeed = () => {
+    const idx = SPEED_OPTIONS.indexOf(playbackRate);
+    const next = SPEED_OPTIONS[(idx + 1) % SPEED_OPTIONS.length];
+    setRate(next);
+  };
+
+  return (
+    <div
+      className={`transport-wrap${overlay ? ' is-overlay' : ''}${autoHidden ? ' is-auto-hidden' : ''}`}
+    >
+      <footer className="transport-bar glass-shell">
+        {/* Left: Cover + Title + Mini Lyric + Heart */}
+        <div className="transport-left">
+          <div
+            className="transport-art"
+            title="打开正在播放"
+            onClick={() => navigate('now-playing')}
+          >
+            {coverUrl ? (
+              <img src={coverUrl} alt={currentTrack?.title ?? ''} />
+            ) : currentTrack?.kind === 'video' ? (
+              <Film size={22} style={{ color: 'var(--text-secondary)' }} />
+            ) : (
+              <Music size={22} style={{ color: 'var(--text-secondary)' }} />
+            )}
+          </div>
+
+          <div className="transport-meta">
+            <div className="transport-title" onClick={() => navigate('now-playing')}>
+              {currentTrack ? currentTrack.title : 'LightPlayer 准备就绪'}
+            </div>
+            <div className="transport-sub">
+              {currentTrack
+                ? currentTrack.kind === 'video'
+                  ? `视频 · ${currentTrack.fileName}`
+                  : `${currentTrack.artist} · ${currentTrack.album}`
+                : '从文件夹选一首歌，或拖入音视频开始播放'}
+            </div>
+            {activeLyricText && activeView !== 'now-playing' && (
+              <div className="transport-mini-lyric" title={activeLyricText}>
+                {activeLyricText}
+              </div>
+            )}
+          </div>
+
+          {currentTrack && (
+            <button
+              className={`icon-btn${isFav ? ' is-active' : ''}`}
+              title={isFav ? '取消收藏' : '收藏'}
+              onClick={() => toggleFavorite(currentTrack.id)}
+            >
+              <Heart size={16} fill={isFav ? 'currentColor' : 'none'} />
+            </button>
+          )}
+        </div>
+
+        {/* Center: Playback Controls + Seekbar */}
+        <div className="transport-center">
+          <div className="transport-buttons">
+            <button className="icon-btn" title="上一曲" onClick={() => void playPrev()}>
+              <SkipBack size={17} />
+            </button>
+
+            <button
+              className="play-main-btn"
+              title={isPlaying ? '暂停 (Space)' : '播放 (Space)'}
+              onClick={() => void togglePlayPause()}
+            >
+              {isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" style={{ marginLeft: 2 }} />}
+            </button>
+
+            <button className="icon-btn" title="下一曲" onClick={() => void playNext()}>
+              <SkipForward size={17} />
+            </button>
+          </div>
+
+          <div className="seek-row">
+            <span className="time-text">{formatDuration(currentTime)}</span>
+            <input
+              type="range"
+              className="seek-slider"
+              min={0}
+              max={duration > 0 ? duration : 1}
+              step={0.1}
+              value={Math.min(currentTime, duration > 0 ? duration : 1)}
+              onChange={(e) => seek(Number(e.target.value))}
+              aria-label="播放进度"
+            />
+            <span className="time-text" style={{ textAlign: 'right' }}>
+              {formatDuration(duration)}
+            </span>
+          </div>
+        </div>
+
+        {/* Right: Adaptive Audio / Video Controls + Volume + Queue */}
+        <div className="transport-right">
+          {currentTrack?.kind === 'video' ? (
+            <>
+              <button
+                className="glass-button"
+                style={{ padding: '4px 10px', fontSize: 12 }}
+                title="切换倍速"
+                onClick={nextSpeed}
+              >
+                {playbackRate}x
+              </button>
+
+              <button
+                className={`icon-btn${activeSubtitle && subtitleEnabled ? ' is-active' : ''}`}
+                title={activeSubtitle ? '切换字幕开关 (右键/点击选字幕)' : '加载外挂字幕 (.srt/.vtt)'}
+                onClick={() => {
+                  if (activeSubtitle) toggleSubtitleEnabled();
+                  else void pickSubtitle();
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  void pickSubtitle();
+                }}
+              >
+                <Captions size={17} />
+              </button>
+
+              <button
+                className="icon-btn"
+                title="置顶迷你小窗"
+                onClick={() => void toggleCompactMode()}
+              >
+                <PictureInPicture2 size={16} />
+              </button>
+
+              <button className="icon-btn" title="全屏 (F)" onClick={toggleFullscreen}>
+                <Maximize2 size={16} />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                className={`icon-btn${playbackState.shuffle ? ' is-active' : ''}`}
+                title="随机播放"
+                onClick={toggleShuffle}
+              >
+                <Shuffle size={16} />
+              </button>
+
+              <button
+                className={`icon-btn${playbackState.repeatMode !== 'off' ? ' is-active' : ''}`}
+                title={
+                  playbackState.repeatMode === 'one'
+                    ? '单曲循环'
+                    : playbackState.repeatMode === 'all'
+                      ? '列表循环'
+                      : '顺序播放'
+                }
+                onClick={cycleRepeatMode}
+              >
+                {playbackState.repeatMode === 'one' ? <Repeat1 size={16} /> : <Repeat size={16} />}
+              </button>
+
+              <button
+                className={`icon-btn${activeView === 'now-playing' && showLyricsInStage ? ' is-active' : ''}`}
+                title="查看沉浸歌词"
+                onClick={() => {
+                  if (activeView !== 'now-playing') {
+                    setShowLyricsInStage(true);
+                    navigate('now-playing');
+                  } else {
+                    setShowLyricsInStage(!showLyricsInStage);
+                  }
+                }}
+              >
+                <Mic2 size={16} />
+              </button>
+            </>
+          )}
+
+          <div className="volume-wrap">
+            <button
+              className="icon-btn"
+              title={playbackState.lastMuted ? '取消静音 (M)' : '静音 (M)'}
+              onClick={toggleMute}
+            >
+              {playbackState.lastMuted || playbackState.lastVolume === 0 ? (
+                <VolumeX size={16} />
+              ) : (
+                <Volume2 size={16} />
+              )}
+            </button>
+            <input
+              type="range"
+              className="seek-slider"
+              min={0}
+              max={1}
+              step={0.01}
+              value={playbackState.lastMuted ? 0 : playbackState.lastVolume}
+              onChange={(e) => setVolume(Number(e.target.value))}
+              aria-label="音量"
+            />
+          </div>
+
+          <button
+            className={`icon-btn${isQueueOpen ? ' is-active' : ''}`}
+            title="播放队列"
+            onClick={() => setIsQueueOpen(!isQueueOpen)}
+          >
+            <ListOrdered size={17} />
+          </button>
+        </div>
+      </footer>
+    </div>
+  );
+};

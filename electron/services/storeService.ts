@@ -1,0 +1,190 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  AppSettings,
+  CacheStats,
+  MediaItem,
+  PlaybackPersistedState,
+  Playlist,
+} from '../shared/types';
+
+interface LibraryIndexFile {
+  schemaVersion: number;
+  tracks: MediaItem[];
+}
+
+interface PlaylistsFile {
+  schemaVersion: number;
+  playlists: Playlist[];
+}
+
+const SCHEMA_VERSION = 1;
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  schemaVersion: SCHEMA_VERSION,
+  theme: 'dark',
+  glassMode: 'liquid',
+  libraryRoots: [],
+  sidebarCollapsed: false,
+  showMiniLyricsInBar: true,
+};
+
+export const DEFAULT_PLAYBACK_STATE: PlaybackPersistedState = {
+  schemaVersion: SCHEMA_VERSION,
+  recentIds: [],
+  favorites: [],
+  resumePositions: {},
+  lyricOffsetsMs: {},
+  customLyricBindings: {},
+  lastVolume: 0.85,
+  lastMuted: false,
+  repeatMode: 'off',
+  shuffle: false,
+};
+
+export class StoreService {
+  private readonly dataDir: string;
+  private readonly coverCacheDir: string;
+  private readonly settingsPath: string;
+  private readonly libraryIndexPath: string;
+  private readonly playlistsPath: string;
+  private readonly playbackStatePath: string;
+
+  constructor(userDataDir: string) {
+    this.dataDir = path.join(userDataDir, 'data');
+    this.coverCacheDir = path.join(userDataDir, 'cache', 'covers');
+    this.settingsPath = path.join(this.dataDir, 'settings.json');
+    this.libraryIndexPath = path.join(this.dataDir, 'library-index.json');
+    this.playlistsPath = path.join(this.dataDir, 'playlists.json');
+    this.playbackStatePath = path.join(this.dataDir, 'playback-state.json');
+
+    fs.mkdirSync(this.dataDir, { recursive: true });
+    fs.mkdirSync(this.coverCacheDir, { recursive: true });
+  }
+
+  getCoverCacheDir(): string {
+    return this.coverCacheDir;
+  }
+
+  private readJsonSafe<T>(filePath: string, fallback: T): T {
+    try {
+      if (!fs.existsSync(filePath)) return fallback;
+      const raw = fs.readFileSync(filePath, 'utf8');
+      return JSON.parse(raw) as T;
+    } catch {
+      return fallback;
+    }
+  }
+
+  private writeJsonAtomic(filePath: string, data: unknown): void {
+    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+    fs.renameSync(tmpPath, filePath);
+  }
+
+  getSettings(): AppSettings {
+    const parsed = this.readJsonSafe<Partial<AppSettings>>(this.settingsPath, {});
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      schemaVersion: SCHEMA_VERSION,
+      libraryRoots: Array.isArray(parsed.libraryRoots) ? parsed.libraryRoots : [],
+    };
+  }
+
+  saveSettings(settings: AppSettings): AppSettings {
+    const next: AppSettings = {
+      ...DEFAULT_SETTINGS,
+      ...settings,
+      schemaVersion: SCHEMA_VERSION,
+    };
+    this.writeJsonAtomic(this.settingsPath, next);
+    return next;
+  }
+
+  getLibraryTracks(): MediaItem[] {
+    const parsed = this.readJsonSafe<Partial<LibraryIndexFile>>(this.libraryIndexPath, {});
+    return Array.isArray(parsed.tracks) ? parsed.tracks : [];
+  }
+
+  saveLibraryTracks(tracks: MediaItem[]): void {
+    const payload: LibraryIndexFile = {
+      schemaVersion: SCHEMA_VERSION,
+      tracks,
+    };
+    this.writeJsonAtomic(this.libraryIndexPath, payload);
+  }
+
+  getPlaylists(): Playlist[] {
+    const parsed = this.readJsonSafe<Partial<PlaylistsFile>>(this.playlistsPath, {});
+    return Array.isArray(parsed.playlists) ? parsed.playlists : [];
+  }
+
+  savePlaylists(playlists: Playlist[]): Playlist[] {
+    const payload: PlaylistsFile = {
+      schemaVersion: SCHEMA_VERSION,
+      playlists,
+    };
+    this.writeJsonAtomic(this.playlistsPath, payload);
+    return playlists;
+  }
+
+  getPlaybackState(): PlaybackPersistedState {
+    const parsed = this.readJsonSafe<Partial<PlaybackPersistedState>>(this.playbackStatePath, {});
+    return {
+      ...DEFAULT_PLAYBACK_STATE,
+      ...parsed,
+      schemaVersion: SCHEMA_VERSION,
+      recentIds: Array.isArray(parsed.recentIds) ? parsed.recentIds : [],
+      favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
+      resumePositions: parsed.resumePositions ?? {},
+      lyricOffsetsMs: parsed.lyricOffsetsMs ?? {},
+      customLyricBindings: parsed.customLyricBindings ?? {},
+    };
+  }
+
+  savePlaybackState(state: PlaybackPersistedState): PlaybackPersistedState {
+    const next: PlaybackPersistedState = {
+      ...DEFAULT_PLAYBACK_STATE,
+      ...state,
+      schemaVersion: SCHEMA_VERSION,
+    };
+    this.writeJsonAtomic(this.playbackStatePath, next);
+    return next;
+  }
+
+  getCacheStats(): CacheStats {
+    let coverCount = 0;
+    let totalBytes = 0;
+    try {
+      const entries = fs.readdirSync(this.coverCacheDir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        coverCount += 1;
+        try {
+          const stat = fs.statSync(path.join(this.coverCacheDir, entry.name));
+          totalBytes += stat.size;
+        } catch {
+          // ignore unreadable cache entry
+        }
+      }
+    } catch {
+      // ignore missing cache dir
+    }
+    return { coverCount, totalBytes, cacheDir: this.coverCacheDir };
+  }
+
+  clearCoverCache(): CacheStats {
+    try {
+      const entries = fs.readdirSync(this.coverCacheDir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (entry.isFile()) {
+          fs.unlinkSync(path.join(this.coverCacheDir, entry.name));
+        }
+      }
+    } catch {
+      // ignore cleanup error
+    }
+    return this.getCacheStats();
+  }
+}
