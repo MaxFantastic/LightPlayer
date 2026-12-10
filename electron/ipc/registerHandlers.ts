@@ -34,9 +34,17 @@ export function registerIpcHandlers(params: {
   store: StoreService;
   scanner: LibraryScanner;
   tempAllowedPaths: Set<string>;
+  consumePendingExternalFiles: () => Promise<MediaItem[]>;
   windowCallbacks: WindowControlCallbacks;
 }): void {
-  const { getMainWindow, store, scanner, tempAllowedPaths, windowCallbacks } = params;
+  const {
+    getMainWindow,
+    store,
+    scanner,
+    tempAllowedPaths,
+    consumePendingExternalFiles,
+    windowCallbacks,
+  } = params;
 
   const runScanAndBroadcast = async (): Promise<MediaItem[]> => {
     const settings = store.getSettings();
@@ -48,13 +56,21 @@ export function registerIpcHandlers(params: {
       }
     });
     const latestExisting = store.getLibraryTracks();
-    const coverById = new Map<string, string>();
+    const cachedById = new Map<string, { coverHash?: string; durationSec?: number }>();
     for (const t of latestExisting) {
-      if (t.coverHash) coverById.set(t.id, t.coverHash);
+      if (t.coverHash || t.durationSec > 0) {
+        cachedById.set(t.id, { coverHash: t.coverHash, durationSec: t.durationSec });
+      }
     }
-    const merged = updated.map((t) =>
-      !t.coverHash && coverById.has(t.id) ? { ...t, coverHash: coverById.get(t.id) } : t,
-    );
+    const merged = updated.map((t) => {
+      const prev = cachedById.get(t.id);
+      if (!prev) return t;
+      return {
+        ...t,
+        coverHash: t.coverHash || prev.coverHash,
+        durationSec: t.durationSec > 0 ? t.durationSec : prev.durationSec ?? 0,
+      };
+    });
     store.saveLibraryTracks(merged);
     return merged;
   };
@@ -188,8 +204,15 @@ export function registerIpcHandlers(params: {
     return { roots: settings.libraryRoots, tracks };
   });
 
-  ipcMain.handle('library:saveVideoCover', (_evt, trackId: string, base64Jpeg: string) => {
-    return store.saveVideoCoverFromBase64(trackId, base64Jpeg);
+  ipcMain.handle(
+    'library:saveVideoCover',
+    (_evt, trackId: string, base64Jpeg: string | null, durationSec?: number) => {
+      return store.saveVideoCoverFromBase64(trackId, base64Jpeg, durationSec);
+    },
+  );
+
+  ipcMain.handle('media:consumeExternalFiles', async () => {
+    return consumePendingExternalFiles();
   });
 
   ipcMain.handle('folder:listEntries', async (_evt, dirPath: string, flatten: boolean) => {

@@ -98,6 +98,8 @@ export interface AppSettings {
   sidebarCollapsed: boolean;
   showMiniLyricsInBar: boolean;
   lastCompactPosition?: { x: number; y: number };
+  eqPreset: string;
+  eqBands: number[];
 }
 
 export interface PlaybackPersistedState {
@@ -113,6 +115,9 @@ export interface PlaybackPersistedState {
   shuffle: boolean;
   totalPlayCount: number;
   totalListenSec: number;
+  lastQueueIds: string[];
+  lastTrackId: string | null;
+  lastPositionSec: number;
 }
 
 export interface LibrarySnapshot {

@@ -29,6 +29,7 @@ export type {
 export type NavView =
   | 'home'
   | 'recent'
+  | 'search'
   | 'music'
   | 'videos'
   | 'folders'

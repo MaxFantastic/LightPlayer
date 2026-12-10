@@ -17,16 +17,18 @@ export const TrackListRow: React.FC<TrackListRowProps> = ({
   onPlay,
   extraAction,
 }) => {
-  const { currentTrack, playbackState, toggleFavorite, enqueueTracks } = usePlayer();
+  const { currentTrack, playbackState, toggleFavorite, enqueueTracks, openContextMenu } = usePlayer();
   const isPlayingThis = currentTrack?.id === item.id;
   const isFav = playbackState.favorites.includes(item.id);
   const coverUrl = buildCoverUrl(item.coverHash);
+  const isLossless = item.kind === 'audio' && (item.ext === '.flac' || item.ext === '.wav');
 
   return (
     <div
       className={`track-row${isPlayingThis ? ' is-playing' : ''}`}
       onDoubleClick={onPlay}
       onClick={onPlay}
+      onContextMenu={(e) => openContextMenu(e, item)}
     >
       <div className="track-index">{index + 1}</div>
 
@@ -41,7 +43,14 @@ export const TrackListRow: React.FC<TrackListRowProps> = ({
       </div>
 
       <div className="track-main">
-        <div className="track-title">{item.title}</div>
+        <div className="track-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {item.title}
+          </span>
+          {isLossless && (
+            <span className="lossless-badge">{item.ext.replace('.', '').toUpperCase()}</span>
+          )}
+        </div>
         <div className="track-sub">
           {item.kind === 'video' ? item.fileName : item.artist}
         </div>

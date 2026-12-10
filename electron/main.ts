@@ -1,12 +1,19 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, Rectangle, screen } from 'electron';
 import { registerIpcHandlers } from './ipc/registerHandlers';
 import { registerMediaScheme, setupMediaProtocol } from './protocol/mediaProtocol';
-import { LibraryScanner } from './services/libraryScanner';
+import { getMediaKind, LibraryScanner } from './services/libraryScanner';
 import { StoreService } from './services/storeService';
+import { MediaItem } from './shared/types';
 
 // Must be registered before app is ready
 registerMediaScheme();
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+}
 
 let mainWindow: BrowserWindow | null = null;
 let storeService: StoreService | null = null;
@@ -30,6 +37,39 @@ type PostLeaveFullscreenAction =
 let pendingAfterLeaveFullscreen: PostLeaveFullscreenAction = null;
 
 const tempAllowedPaths = new Set<string>();
+let pendingExternalArgv: string[] = extractMediaPathsFromArgv(
+  process.defaultApp ? process.argv.slice(2) : process.argv.slice(1),
+);
+
+function extractMediaPathsFromArgv(args: string[]): string[] {
+  const results: string[] = [];
+  for (const arg of args) {
+    if (!arg || arg.startsWith('-') || arg === '.') continue;
+    try {
+      const resolved = path.resolve(arg);
+      if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+        if (getMediaKind(path.extname(resolved))) {
+          results.push(resolved);
+        }
+      }
+    } catch {
+      // ignore invalid path args
+    }
+  }
+  return results;
+}
+
+function resolveAppIconPath(): string | undefined {
+  const candidates = [
+    path.join(__dirname, '..', 'assets', 'icon.ico'),
+    path.join(process.resourcesPath ?? '', 'assets', 'icon.ico'),
+    path.join(app.getAppPath(), 'assets', 'icon.ico'),
+  ];
+  for (const p of candidates) {
+    if (p && fs.existsSync(p)) return p;
+  }
+  return undefined;
+}
 
 function beginTransition(durationMs = 280): void {
   isTransitioningWindow = true;
@@ -328,6 +368,7 @@ function toggleMaximizeWindow(): void {
 }
 
 function createMainWindow(): void {
+  const iconPath = resolveAppIconPath();
   mainWindow = new BrowserWindow({
     width: 1260,
     height: 820,
@@ -335,6 +376,7 @@ function createMainWindow(): void {
     minHeight: 620,
     frame: false,
     title: 'LightPlayer',
+    icon: iconPath,
     backgroundColor: '#090b10',
     show: false,
     webPreferences: {
@@ -432,9 +474,35 @@ function createMainWindow(): void {
 }
 
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return;
   storeService = new StoreService(app.getPath('userData'));
   savedCompactPos = storeService.getSettings().lastCompactPosition ?? null;
   const scanner = new LibraryScanner(storeService.getCoverCacheDir());
+
+  const inspectExternalPaths = async (pathsList: string[]): Promise<MediaItem[]> => {
+    const items: MediaItem[] = [];
+    for (const fp of pathsList) {
+      tempAllowedPaths.add(path.resolve(fp));
+      const item = await scanner.inspectFile(fp);
+      if (item) items.push(item);
+    }
+    return items;
+  };
+
+  app.on('second-instance', (_evt, argv) => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+    const extPaths = extractMediaPathsFromArgv(argv.slice(1));
+    if (extPaths.length > 0) {
+      void inspectExternalPaths(extPaths).then((items) => {
+        if (items.length > 0 && mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('media:externalFiles', items);
+        }
+      });
+    }
+  });
 
   setupMediaProtocol({
     getAllowedRoots: () => storeService!.getSettings().libraryRoots.map((r) => r.path),
@@ -448,6 +516,12 @@ app.whenReady().then(() => {
     store: storeService,
     scanner,
     tempAllowedPaths,
+    consumePendingExternalFiles: async () => {
+      const list = pendingExternalArgv;
+      pendingExternalArgv = [];
+      if (list.length === 0) return [];
+      return inspectExternalPaths(list);
+    },
     windowCallbacks: {
       setCompactMode: (enabled, kind = 'audio') => {
         if (enabled) enterCompactMode(kind);

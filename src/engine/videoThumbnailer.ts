@@ -142,23 +142,59 @@ function nextPaintFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
+export interface ExtractedVideoInfo {
+  base64Jpeg: string | null;
+  durationSec: number;
+}
+
+/**
+ * Quickly probes video duration only (waits for loadedmetadata) for videos
+ * that already have cached covers but are missing durationSec.
+ */
+export async function probeVideoDurationOnly(videoUrl: string): Promise<number> {
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'metadata';
+  video.crossOrigin = 'anonymous';
+  try {
+    video.src = videoUrl;
+    video.load();
+    await waitForEvent(video, 'loadedmetadata', 6000);
+    return Number.isFinite(video.duration) && video.duration > 0
+      ? Math.round(video.duration * 10) / 10
+      : 0;
+  } catch {
+    return 0;
+  } finally {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
+}
+
 /**
  * Scans ascending timestamps on an offscreen <video> element and returns a base64 JPEG
- * of the first valid non-solid-color / patterned frame (falling back to highest-scoring frame).
+ * of the first valid non-solid-color / patterned frame (falling back to highest-scoring frame),
+ * along with the video's true duration in seconds.
  */
-export async function extractFirstValidVideoFrame(videoUrl: string): Promise<string | null> {
+export async function extractFirstValidVideoFrame(videoUrl: string): Promise<ExtractedVideoInfo> {
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
   video.preload = 'auto';
   video.crossOrigin = 'anonymous';
 
+  let durationSec = 0;
+
   try {
     video.src = videoUrl;
     video.load();
     await waitForEvent(video, 'loadeddata', 10000);
 
-    const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 10;
+    const rawDuration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+    durationSec = rawDuration > 0 ? Math.round(rawDuration * 10) / 10 : 0;
+    const duration = rawDuration > 0 ? rawDuration : 10;
     const minT = Math.min(0.05, duration * 0.02);
     const maxT = Math.max(minT, duration - 0.1);
 
@@ -187,7 +223,7 @@ export async function extractFirstValidVideoFrame(videoUrl: string): Promise<str
     sampleCanvas.width = sampleW;
     sampleCanvas.height = sampleH;
     const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
-    if (!sampleCtx) return null;
+    if (!sampleCtx) return { base64Jpeg: null, durationSec };
 
     let bestScore = -1;
     let bestTime = probes[0] ?? 0.1;
@@ -208,7 +244,7 @@ export async function extractFirstValidVideoFrame(videoUrl: string): Promise<str
       }
 
       if (stats.valid) {
-        return captureVideoJpegBase64(video);
+        return { base64Jpeg: captureVideoJpegBase64(video), durationSec };
       }
     }
 
@@ -218,9 +254,9 @@ export async function extractFirstValidVideoFrame(videoUrl: string): Promise<str
       await waitForEvent(video, 'seeked', 3200);
       await nextPaintFrame();
     }
-    return captureVideoJpegBase64(video);
+    return { base64Jpeg: captureVideoJpegBase64(video), durationSec };
   } catch {
-    return null;
+    return { base64Jpeg: null, durationSec };
   } finally {
     video.pause();
     video.removeAttribute('src');

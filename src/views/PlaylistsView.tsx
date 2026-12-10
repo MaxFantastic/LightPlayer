@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Heart, ListMusic, Play, Plus, Trash2 } from 'lucide-react';
+import { Check, Heart, ListMusic, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { TrackListRow } from '../components/TrackListRow';
 import { usePlayer } from '../state/PlayerContext';
 import { MediaItem } from '../types';
@@ -11,13 +11,15 @@ export const PlaylistsView: React.FC = () => {
     playbackState,
     playTracks,
     createPlaylist,
+    renamePlaylist,
     deletePlaylist,
-    addToPlaylist,
     removeFromPlaylist,
   } = usePlayer();
 
   const [selectedId, setSelectedId] = useState<string>('favorites');
   const [newName, setNewName] = useState('');
+  const [renaming, setRenaming] = useState(false);
+  const [renameDraft, setRenameDraft] = useState('');
 
   const trackById = useMemo(() => new Map<string, MediaItem>(tracks.map((t) => [t.id, t])), [tracks]);
 
@@ -103,8 +105,46 @@ export const PlaylistsView: React.FC = () => {
       </div>
 
       <div className="glass-card" style={{ padding: '14px 16px', marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-        <div style={{ fontSize: 15, fontWeight: 600 }}>
-          {selectedId === 'favorites' ? '我的收藏' : selectedPlaylist?.name ?? ''} · {activeItems.length} 项
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {renaming && selectedPlaylist ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                renamePlaylist(selectedPlaylist.id, renameDraft);
+                setRenaming(false);
+              }}
+              style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+            >
+              <input
+                className="glass-input"
+                style={{ width: 180, height: 30, paddingLeft: 10 }}
+                value={renameDraft}
+                onChange={(e) => setRenameDraft(e.target.value)}
+                autoFocus
+              />
+              <button type="submit" className="icon-btn is-active" style={{ width: 28, height: 28 }}>
+                <Check size={14} />
+              </button>
+            </form>
+          ) : (
+            <div style={{ fontSize: 15, fontWeight: 600 }}>
+              {selectedId === 'favorites' ? '我的收藏' : selectedPlaylist?.name ?? ''} · {activeItems.length} 项
+            </div>
+          )}
+
+          {selectedPlaylist && !renaming && (
+            <button
+              className="icon-btn"
+              style={{ width: 28, height: 28 }}
+              title="重命名列表"
+              onClick={() => {
+                setRenameDraft(selectedPlaylist.name);
+                setRenaming(true);
+              }}
+            >
+              <Pencil size={13} />
+            </button>
+          )}
         </div>
 
         <div style={{ display: 'flex', gap: 8 }}>
@@ -116,25 +156,12 @@ export const PlaylistsView: React.FC = () => {
             <Play size={14} fill="currentColor" />
             <span>播放此列表</span>
           </button>
-
-          {selectedPlaylist && tracks.length > 0 && (
-            <button
-              className="glass-button"
-              onClick={() => {
-                const candidate = tracks.find((t) => !selectedPlaylist.itemIds.includes(t.id));
-                if (candidate) addToPlaylist(selectedPlaylist.id, [candidate.id]);
-              }}
-            >
-              <Plus size={14} />
-              <span>快速加入一首</span>
-            </button>
-          )}
         </div>
       </div>
 
       {activeItems.length === 0 ? (
         <div style={{ padding: 28, color: 'var(--text-muted)', fontSize: 13 }}>
-          这个列表还是空的。在任意歌曲行悬停点击红心即可加入收藏。
+          这个列表还是空的。在任意歌曲或视频上点击右键 → 「添加到播放列表」即可精准加入。
         </div>
       ) : (
         <div className="track-list">

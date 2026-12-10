@@ -44,6 +44,7 @@ export const HomeView: React.FC = () => {
     openLocalFiles,
     addLibraryFolder,
     navigate,
+    openContextMenu,
   } = usePlayer();
 
   const trackById = useMemo(
@@ -241,6 +242,7 @@ export const HomeView: React.FC = () => {
                     key={item.id}
                     className="home-playlist-row"
                     onClick={() => void playTracks(favoriteAudioTracks, idx, false)}
+                    onContextMenu={(e) => openContextMenu(e, item)}
                   >
                     <span className="home-row-idx">{idx + 1}</span>
                     <div className="track-thumb" style={{ width: 36, height: 36 }}>
@@ -289,12 +291,18 @@ export const HomeView: React.FC = () => {
                   key={item.id}
                   className="glass-card glass-card-interactive media-card"
                   onClick={() => void playTracks(featuredVideos, idx, true)}
+                  onContextMenu={(e) => openContextMenu(e, item)}
                 >
                   <div className="media-card-art is-video">
                     {cover ? (
                       <img src={cover} alt={item.title} decoding="async" loading="lazy" />
                     ) : (
                       <Film size={30} style={{ color: 'var(--text-secondary)' }} />
+                    )}
+                    {item.durationSec > 0 && (
+                      <span className="video-duration-badge">
+                        {formatDuration(item.durationSec)}
+                      </span>
                     )}
                     <button
                       className={`card-fav-btn${isFav ? ' is-active' : ''}`}
@@ -347,6 +355,7 @@ export const HomeView: React.FC = () => {
                   key={item.id}
                   className="glass-card glass-card-interactive media-card"
                   onClick={() => void playTracks(recentItems, idx, true)}
+                  onContextMenu={(e) => openContextMenu(e, item)}
                 >
                   <div className="media-card-art">
                     {cover ? (

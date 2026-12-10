@@ -1,7 +1,8 @@
 {
   "name": "lightplayer",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "author": "MaxFantastic",
   "description": "LightPlayer - Windows desktop audio & video player with Win10 Groove layout and Liquid Glass UI",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -11,7 +12,39 @@
     "build": "npm run build:electron && npm run build:renderer",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "start": "npm run build && electron .",
-    "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && tsc -p tsconfig.electron.json && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\""
+    "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && tsc -p tsconfig.electron.json && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
+    "build:dir": "npm run build && electron-builder --win dir",
+    "build:installer": "npm run build:dir && \"C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe\" installer\\LightPlayer.iss"
+  },
+  "build": {
+    "appId": "com.maxfantastic.lightplayer",
+    "productName": "LightPlayer",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "assets/icon.ico",
+      "assets/icon.png",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "assets",
+        "to": "assets",
+        "filter": [
+          "icon.ico",
+          "icon.png"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "dir"
+      ],
+      "icon": "assets/icon.ico"
+    }
   },
   "dependencies": {
     "iconv-lite": "^0.6.3",
@@ -28,6 +61,7 @@
     "concurrently": "^9.1.0",
     "cross-env": "^7.0.3",
     "electron": "^33.2.1",
+    "electron-builder": "^26.18.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.3",
     "wait-on": "^8.0.1"

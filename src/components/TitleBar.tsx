@@ -43,8 +43,11 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
 
   const handleSearchChange = (val: string) => {
     setSearchQuery(val);
-    if (val.trim() && activeView !== 'music' && activeView !== 'videos' && activeView !== 'folders') {
-      navigate('music');
+    if (val.trim()) {
+      if (activeView !== 'search') navigate('search');
+    } else if (activeView === 'search') {
+      if (canGoBack) goBack();
+      else navigate('home');
     }
   };
 
@@ -100,7 +103,13 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
               <button
                 className="top-search-clear"
                 title="清空搜索"
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                  if (activeView === 'search') {
+                    if (canGoBack) goBack();
+                    else navigate('home');
+                  }
+                }}
               >
                 <X size={13} />
               </button>

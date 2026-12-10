@@ -14,6 +14,7 @@ export const RecentView: React.FC = () => {
     addLibraryFolder,
     setActiveFolderPath,
     navigate,
+    openContextMenu,
   } = usePlayer();
 
   const trackById = new Map<string, MediaItem>(tracks.map((t) => [t.id, t]));
@@ -96,12 +97,18 @@ export const RecentView: React.FC = () => {
                     key={item.id}
                     className="glass-card glass-card-interactive media-card"
                     onClick={() => void playTracks([item], 0, true)}
+                    onContextMenu={(e) => openContextMenu(e, item)}
                   >
                     <div className="media-card-art is-video">
                       {cover ? (
                         <img src={cover} alt={item.title} decoding="async" loading="lazy" />
                       ) : (
                         <Film size={28} style={{ color: 'var(--text-secondary)' }} />
+                      )}
+                      {item.durationSec > 0 && (
+                        <span className="video-duration-badge">
+                          {formatDuration(item.durationSec)}
+                        </span>
                       )}
                       <div className="card-play-badge">
                         <Play size={16} fill="currentColor" style={{ marginLeft: 2 }} />
@@ -135,6 +142,7 @@ export const RecentView: React.FC = () => {
                     key={item.id}
                     className="glass-card glass-card-interactive media-card"
                     onClick={() => void playTracks(recentItems, idx, true)}
+                    onContextMenu={(e) => openContextMenu(e, item)}
                   >
                     <div className="media-card-art">
                       {cover ? (

@@ -16,9 +16,11 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { EqPopover } from './EqPopover';
 import { usePlayer } from '../state/PlayerContext';
 import { buildCoverUrl, formatDuration } from '../utils/format';
 
@@ -68,8 +70,11 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
   // Scrubbing preview state: dragging updates preview timestamp ONLY, actual seek fires on release
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [scrubTime, setScrubTime] = useState(0);
+  const [hoverInfo, setHoverInfo] = useState<{ pct: number; time: number } | null>(null);
+  const [eqOpen, setEqOpen] = useState(false);
   const isScrubbingRef = useRef(false);
   const scrubTimeRef = useRef(0);
+  const isEqActive = settings.eqBands?.some((b) => Math.abs(b) > 0.05) ?? false;
 
   useEffect(() => {
     if (!isScrubbing) return;
@@ -189,33 +194,49 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
 
           <div className="seek-row">
             <span className="time-text">{formatDuration(displayedTime)}</span>
-            <input
-              type="range"
-              className="seek-slider"
-              min={0}
-              max={maxDuration}
-              step={0.1}
-              value={displayedTime}
-              style={{
-                background: `linear-gradient(to right, var(--accent) ${progressPct}%, rgba(148, 163, 184, 0.28) ${progressPct}%)`,
+            <div
+              className="seek-slider-wrap"
+              onMouseMove={(e) => {
+                if (duration <= 0) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                setHoverInfo({ pct: ratio * 100, time: ratio * duration });
               }}
-              onPointerDown={() => {
-                isScrubbingRef.current = true;
-                scrubTimeRef.current = currentTime;
-                setScrubTime(currentTime);
-                setIsScrubbing(true);
-              }}
-              onChange={(e) => {
-                const val = Number(e.target.value);
-                if (isScrubbingRef.current) {
-                  scrubTimeRef.current = val;
-                  setScrubTime(val);
-                } else {
-                  seek(val);
-                }
-              }}
-              aria-label="播放进度"
-            />
+              onMouseLeave={() => setHoverInfo(null)}
+            >
+              {hoverInfo && duration > 0 && (
+                <div className="seek-hover-tooltip" style={{ left: `${hoverInfo.pct}%` }}>
+                  {formatDuration(hoverInfo.time)}
+                </div>
+              )}
+              <input
+                type="range"
+                className="seek-slider"
+                min={0}
+                max={maxDuration}
+                step={0.1}
+                value={displayedTime}
+                style={{
+                  background: `linear-gradient(to right, var(--accent) ${progressPct}%, rgba(148, 163, 184, 0.28) ${progressPct}%)`,
+                }}
+                onPointerDown={() => {
+                  isScrubbingRef.current = true;
+                  scrubTimeRef.current = currentTime;
+                  setScrubTime(currentTime);
+                  setIsScrubbing(true);
+                }}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (isScrubbingRef.current) {
+                    scrubTimeRef.current = val;
+                    setScrubTime(val);
+                  } else {
+                    seek(val);
+                  }
+                }}
+                aria-label="播放进度"
+              />
+            </div>
             <span className="time-text" style={{ textAlign: 'right' }}>
               {formatDuration(duration)}
             </span>
@@ -335,6 +356,14 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
           </div>
 
           <button
+            className={`icon-btn${eqOpen || isEqActive ? ' is-active' : ''}`}
+            title="音频均衡器 (EQ)"
+            onClick={() => setEqOpen((o) => !o)}
+          >
+            <SlidersHorizontal size={16} />
+          </button>
+
+          <button
             className={`icon-btn${isQueueOpen ? ' is-active' : ''}`}
             title="播放队列"
             onClick={() => setIsQueueOpen(!isQueueOpen)}
@@ -343,6 +372,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
           </button>
         </div>
       </footer>
+      <EqPopover open={eqOpen} onClose={() => setEqOpen(false)} />
     </div>
   );
 };

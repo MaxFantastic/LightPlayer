@@ -14,7 +14,7 @@ import {
   extractPaletteFromImage,
 } from '../engine/colorExtractor';
 import { findActiveLyricIndex, LyricLine, parseLrc } from '../engine/lrcParser';
-import { extractFirstValidVideoFrame } from '../engine/videoThumbnailer';
+import { extractFirstValidVideoFrame, probeVideoDurationOnly } from '../engine/videoThumbnailer';
 import { getRelativeLuminance, hexToRgbTuple } from '../utils/colorMath';
 import {
   AppSettings,
@@ -95,10 +95,17 @@ interface PlayerContextValue {
   toggleShuffle: () => void;
   setRate: (rate: number) => void;
   enqueueTracks: (items: MediaItem[]) => void;
+  playNextInQueue: (item: MediaItem) => void;
   removeFromQueue: (index: number) => void;
   moveQueueItem: (from: number, to: number) => void;
   clearQueue: () => void;
   toggleFavorite: (trackId: string) => void;
+
+  // Context Menu & EQ
+  contextMenu: { x: number; y: number; item: MediaItem } | null;
+  openContextMenu: (e: React.MouseEvent, item: MediaItem) => void;
+  closeContextMenu: () => void;
+  setEqPreset: (presetId: string, bands: number[]) => void;
 
   // Library / Settings / Lyrics / Playlists Actions
   openLocalFiles: () => Promise<void>;
@@ -108,10 +115,11 @@ interface PlayerContextValue {
   rescanLibrary: () => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   bindCustomLyrics: (lrcPath?: string) => Promise<void>;
+  bindLyricsForTrack: (item: MediaItem) => Promise<void>;
   adjustLyricOffset: (deltaMs: number, reset?: boolean) => void;
   pickSubtitle: () => Promise<void>;
   toggleSubtitleEnabled: () => void;
-  createPlaylist: (name: string) => void;
+  createPlaylist: (name: string) => string | null;
   renamePlaylist: (id: string, name: string) => void;
   deletePlaylist: (id: string) => void;
   addToPlaylist: (playlistId: string, itemIds: string[]) => void;
@@ -140,6 +148,8 @@ const DEFAULT_SETTINGS_INIT: AppSettings = {
   libraryRoots: [],
   sidebarCollapsed: false,
   showMiniLyricsInBar: true,
+  eqPreset: 'flat',
+  eqBands: [0, 0, 0, 0, 0],
 };
 
 const DEFAULT_STATE_INIT: PlaybackPersistedState = {
@@ -155,6 +165,9 @@ const DEFAULT_STATE_INIT: PlaybackPersistedState = {
   shuffle: false,
   totalPlayCount: 0,
   totalListenSec: 0,
+  lastQueueIds: [],
+  lastTrackId: null,
+  lastPositionSec: 0,
 };
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -200,6 +213,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isMaximized, setIsMaximized] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showLyricsInStage, setShowLyricsInStage] = useState(true);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; item: MediaItem } | null>(
+    null,
+  );
 
   const currentTrack = currentIndex >= 0 && currentIndex < queue.length ? queue[currentIndex] : null;
   const playbackStateRef = useRef(playbackState);
@@ -280,13 +296,15 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     let unsubScan: (() => void) | undefined;
     let unsubWin: (() => void) | undefined;
     let unsubCompact: (() => void) | undefined;
+    let unsubExternal: (() => void) | undefined;
 
     const init = async () => {
-      const [bundle, snapshot, stats, winState] = await Promise.all([
+      const [bundle, snapshot, stats, winState, externalItems] = await Promise.all([
         window.lightPlayer.getStoreBundle(),
         window.lightPlayer.getLibrarySnapshot(),
         window.lightPlayer.getCacheStats(),
         window.lightPlayer.windowControl({ type: 'getState' }),
+        window.lightPlayer.consumeExternalFiles(),
       ]);
 
       setSettings(bundle.settings);
@@ -301,6 +319,52 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       engine.setVolume(bundle.playbackState.lastVolume);
       engine.setMuted(bundle.playbackState.lastMuted);
+      if (Array.isArray(bundle.settings.eqBands)) {
+        engine.setEqBands(bundle.settings.eqBands);
+      }
+
+      if (externalItems.length > 0) {
+        setQueue(externalItems);
+        setCurrentIndex(0);
+        const first = externalItems[0];
+        if (first.kind === 'video') navigate('now-playing');
+        await engine.load({
+          url: buildMediaStreamUrl(first.path),
+          kind: first.kind,
+          fileExt: first.ext,
+        });
+        try {
+          await engine.play();
+        } catch {
+          // ignore autoplay restriction
+        }
+      } else if (
+        bundle.playbackState.lastQueueIds.length > 0 &&
+        snapshot.tracks.length > 0
+      ) {
+        // Restore previous session queue & position cleanly in paused state
+        const byId = new Map<string, MediaItem>(snapshot.tracks.map((t) => [t.id, t]));
+        const restoredQueue = bundle.playbackState.lastQueueIds
+          .map((id) => byId.get(id))
+          .filter((x): x is MediaItem => Boolean(x));
+        if (restoredQueue.length > 0) {
+          const targetIdx = Math.max(
+            0,
+            restoredQueue.findIndex((t) => t.id === bundle.playbackState.lastTrackId),
+          );
+          const target = restoredQueue[targetIdx];
+          setQueue(restoredQueue);
+          setCurrentIndex(targetIdx);
+          const resumeSec = bundle.playbackState.lastPositionSec ?? 0;
+          setCurrentTime(resumeSec);
+          await engine.load({
+            url: buildMediaStreamUrl(target.path),
+            kind: target.kind,
+            fileExt: target.ext,
+            startAtSec: resumeSec > 2 ? resumeSec : 0,
+          });
+        }
+      }
 
       if (snapshot.roots.length > 0) {
         setActiveFolderPath(snapshot.roots[0].path);
@@ -325,11 +389,31 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     unsubCompact = window.lightPlayer.onCompactStateChange((s) => {
       setCompactMode(s.compact);
     });
+    unsubExternal = window.lightPlayer.onExternalFiles((items) => {
+      if (items.length > 0) {
+        void (async () => {
+          setQueue(items);
+          setCurrentIndex(0);
+          if (items[0].kind === 'video') navigate('now-playing');
+          await engine.load({
+            url: buildMediaStreamUrl(items[0].path),
+            kind: items[0].kind,
+            fileExt: items[0].ext,
+          });
+          try {
+            await engine.play();
+          } catch {
+            // ignore
+          }
+        })();
+      }
+    });
 
     return () => {
       unsubScan?.();
       unsubWin?.();
       unsubCompact?.();
+      unsubExternal?.();
       engine.destroy();
     };
   }, [engine]);
@@ -429,18 +513,46 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       while (isMountedRef.current && thumbQueueRef.current.length > 0) {
         const item = thumbQueueRef.current.shift();
         if (!item) break;
-        const base64 = await extractFirstValidVideoFrame(buildMediaStreamUrl(item.path));
-        if (!base64 || !isMountedRef.current) continue;
+
+        const streamUrl = buildMediaStreamUrl(item.path);
+        let base64: string | null = null;
+        let durationSec = item.durationSec ?? 0;
+
+        if (!item.coverHash) {
+          const info = await extractFirstValidVideoFrame(streamUrl);
+          base64 = info.base64Jpeg;
+          if (info.durationSec > 0) durationSec = info.durationSec;
+        } else if (!item.durationSec || item.durationSec <= 0) {
+          durationSec = await probeVideoDurationOnly(streamUrl);
+        }
+
+        if (!isMountedRef.current || (!base64 && durationSec <= 0)) continue;
 
         try {
-          const coverHash = await window.lightPlayer.saveVideoCover(item.id, base64);
-          if (!isMountedRef.current || !coverHash) continue;
+          const saved = await window.lightPlayer.saveVideoCover(item.id, base64, durationSec);
+          if (!isMountedRef.current) continue;
 
           setTracks((prev) =>
-            prev.map((t) => (t.id === item.id ? { ...t, coverHash } : t)),
+            prev.map((t) =>
+              t.id === item.id
+                ? {
+                    ...t,
+                    coverHash: saved.coverHash ?? t.coverHash,
+                    durationSec: saved.durationSec ?? t.durationSec,
+                  }
+                : t,
+            ),
           );
           setQueue((prev) =>
-            prev.map((t) => (t.id === item.id ? { ...t, coverHash } : t)),
+            prev.map((t) =>
+              t.id === item.id
+                ? {
+                    ...t,
+                    coverHash: saved.coverHash ?? t.coverHash,
+                    durationSec: saved.durationSec ?? t.durationSec,
+                  }
+                : t,
+            ),
           );
         } catch {
           // ignore transient cover save error
@@ -458,7 +570,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     let added = false;
     for (const item of [...tracks, ...queue]) {
-      if (item.kind === 'video' && !item.coverHash && !thumbSeenIdsRef.current.has(item.id)) {
+      const needsInfo = item.kind === 'video' && (!item.coverHash || !item.durationSec || item.durationSec <= 0);
+      if (needsInfo && !thumbSeenIdsRef.current.has(item.id)) {
         thumbSeenIdsRef.current.add(item.id);
         thumbQueueRef.current.push(item);
         added = true;
@@ -579,21 +692,26 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const t = engine.getCurrentTime();
         const d = engine.getDuration();
         setCurrentTime(t);
-        if (currentTrack && ((currentTrack.kind === 'video' && d > 300) || d > 900)) {
-          const now = Date.now();
-          if (now - lastResumeSaveRef.current > 4000) {
-            lastResumeSaveRef.current = now;
-            persistPlaybackState((prev) => {
-              const nextMap = { ...prev.resumePositions };
-              if (d > 0 && t > d - 15) {
-                delete nextMap[currentTrack.id];
-              } else if (t > 5) {
-                nextMap[currentTrack.id] = Math.floor(t);
-              }
-              return { ...prev, resumePositions: nextMap };
-            });
+      const now = Date.now();
+      if (currentTrack && now - lastResumeSaveRef.current > 4500) {
+        lastResumeSaveRef.current = now;
+        persistPlaybackState((prev) => {
+          const nextMap = { ...prev.resumePositions };
+          if ((currentTrack.kind === 'video' && d > 300) || d > 900) {
+            if (d > 0 && t > d - 15) {
+              delete nextMap[currentTrack.id];
+            } else if (t > 5) {
+              nextMap[currentTrack.id] = Math.floor(t);
+            }
           }
-        }
+          return {
+            ...prev,
+            resumePositions: nextMap,
+            lastTrackId: currentTrack.id,
+            lastPositionSec: Math.floor(t),
+          };
+        });
+      }
       }),
       engine.on('durationchange', () => setDuration(engine.getDuration())),
       engine.on('playing', () => setIsPlaying(true)),
@@ -697,7 +815,27 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [engine],
   );
 
-  // Queue operations
+  // Persist queue & current track whenever queue or active item changes
+  useEffect(() => {
+    if (queue.length === 0) return;
+    const ids = queue.map((q) => q.id).slice(0, 120);
+    const activeId = currentTrack?.id ?? null;
+    persistPlaybackState((prev) => {
+      if (
+        prev.lastTrackId === activeId &&
+        prev.lastQueueIds.length === ids.length &&
+        prev.lastQueueIds.every((v, i) => v === ids[i])
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        lastQueueIds: ids,
+        lastTrackId: activeId,
+      };
+    });
+  }, [queue, currentTrack?.id, persistPlaybackState]);
+
   const enqueueTracks = useCallback((items: MediaItem[]) => {
     if (items.length === 0) return;
     setQueue((prev) => {
@@ -709,6 +847,22 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return [...prev, ...items];
     });
   }, [loadAndPlayItem]);
+
+  const playNextInQueue = useCallback(
+    (item: MediaItem) => {
+      setQueue((prev) => {
+        if (prev.length === 0 || currentIndex < 0) {
+          setCurrentIndex(0);
+          void loadAndPlayItem(item);
+          return [item];
+        }
+        const copy = [...prev];
+        copy.splice(currentIndex + 1, 0, item);
+        return copy;
+      });
+    },
+    [currentIndex, loadAndPlayItem],
+  );
 
   const removeFromQueue = useCallback((idx: number) => {
     setQueue((prev) => {
@@ -833,6 +987,43 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [currentTrack, persistPlaybackState],
   );
 
+  const bindLyricsForTrack = useCallback(
+    async (item: MediaItem) => {
+      const lrcPath = await window.lightPlayer.pickLyricsFile();
+      if (!lrcPath) return;
+      const res = await window.lightPlayer.bindLyricsFile(item.id, item.path, lrcPath);
+      if (currentTrack?.id === item.id) {
+        setLyricsResult(res);
+      }
+      persistPlaybackState((prev) => ({
+        ...prev,
+        customLyricBindings: {
+          ...prev.customLyricBindings,
+          [item.id]: lrcPath,
+        },
+      }));
+    },
+    [currentTrack?.id, persistPlaybackState],
+  );
+
+  const openContextMenu = useCallback((e: React.MouseEvent, item: MediaItem) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenu({ x: e.clientX, y: e.clientY, item });
+  }, []);
+
+  const closeContextMenu = useCallback(() => {
+    setContextMenu(null);
+  }, []);
+
+  const setEqPreset = useCallback(
+    (presetId: string, bands: number[]) => {
+      engine.setEqBands(bands);
+      void updateSettings({ eqPreset: presetId, eqBands: bands });
+    },
+    [engine, updateSettings],
+  );
+
   const adjustLyricOffset = useCallback(
     (deltaMs: number, reset = false) => {
       if (!currentTrack) return;
@@ -867,14 +1058,15 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   }, [engine]);
 
-  const createPlaylist = useCallback((name: string) => {
+  const createPlaylist = useCallback((name: string): string | null => {
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed) return null;
+    const newId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setPlaylists((prev) => {
       const next: Playlist[] = [
         ...prev,
         {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          id: newId,
           name: trimmed,
           itemIds: [],
           createdAt: Date.now(),
@@ -884,6 +1076,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       void window.lightPlayer.savePlaylists(next);
       return next;
     });
+    return newId;
   }, []);
 
   const renamePlaylist = useCallback((id: string, name: string) => {
@@ -1153,10 +1346,16 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     toggleShuffle,
     setRate,
     enqueueTracks,
+    playNextInQueue,
     removeFromQueue,
     moveQueueItem,
     clearQueue,
     toggleFavorite,
+
+    contextMenu,
+    openContextMenu,
+    closeContextMenu,
+    setEqPreset,
 
     openLocalFiles,
     addLibraryFolder,
@@ -1165,6 +1364,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     rescanLibrary,
     updateSettings,
     bindCustomLyrics,
+    bindLyricsForTrack,
     adjustLyricOffset,
     pickSubtitle,
     toggleSubtitleEnabled,

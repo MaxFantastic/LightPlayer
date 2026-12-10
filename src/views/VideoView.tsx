@@ -5,8 +5,15 @@ import { usePlayer } from '../state/PlayerContext';
 import { buildCoverUrl, formatDuration } from '../utils/format';
 
 export const VideoView: React.FC = () => {
-  const { tracks, searchQuery, playbackState, playTracks, addLibraryFolder, openLocalFiles } =
-    usePlayer();
+  const {
+    tracks,
+    searchQuery,
+    playbackState,
+    playTracks,
+    addLibraryFolder,
+    openLocalFiles,
+    openContextMenu,
+  } = usePlayer();
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   const videoTracks = useMemo(() => {
@@ -83,6 +90,7 @@ export const VideoView: React.FC = () => {
                 key={item.id}
                 className="glass-card glass-card-interactive media-card"
                 onClick={() => void playTracks(videoTracks, idx, true)}
+                onContextMenu={(e) => openContextMenu(e, item)}
               >
                 <div className="media-card-art is-video">
                   {cover ? (
@@ -104,6 +112,11 @@ export const VideoView: React.FC = () => {
                   >
                     {item.ext.replace('.', '').toUpperCase()}
                   </span>
+                  {item.durationSec > 0 && (
+                    <span className="video-duration-badge">
+                      {formatDuration(item.durationSec)}
+                    </span>
+                  )}
                   <div className="card-play-badge">
                     <Play size={16} fill="currentColor" style={{ marginLeft: 2 }} />
                   </div>

@@ -41,6 +41,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   libraryRoots: [],
   sidebarCollapsed: false,
   showMiniLyricsInBar: true,
+  eqPreset: 'flat',
+  eqBands: [0, 0, 0, 0, 0],
 };
 
 export const DEFAULT_PLAYBACK_STATE: PlaybackPersistedState = {
@@ -56,6 +58,9 @@ export const DEFAULT_PLAYBACK_STATE: PlaybackPersistedState = {
   shuffle: false,
   totalPlayCount: 0,
   totalListenSec: 0,
+  lastQueueIds: [],
+  lastTrackId: null,
+  lastPositionSec: 0,
 };
 
 export class StoreService {
@@ -116,6 +121,10 @@ export class StoreService {
         ...DEFAULT_SETTINGS.customPalette,
         ...(parsed.customPalette ?? {}),
       },
+      eqBands:
+        Array.isArray(parsed.eqBands) && parsed.eqBands.length === 5
+          ? parsed.eqBands
+          : DEFAULT_SETTINGS.eqBands,
       libraryRoots: Array.isArray(parsed.libraryRoots) ? parsed.libraryRoots : [],
     };
   }
@@ -223,30 +232,48 @@ export class StoreService {
     return this.getCacheStats();
   }
 
-  saveVideoCoverFromBase64(trackId: string, base64Jpeg: string): string {
-    const clean = base64Jpeg.replace(/^data:image\/\w+;base64,/, '');
-    const buf = Buffer.from(clean, 'base64');
-    const hash = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 20);
-    const fileName = `${hash}.jpg`;
-    fs.mkdirSync(this.coverCacheDir, { recursive: true });
-    const outPath = path.join(this.coverCacheDir, fileName);
-    if (!fs.existsSync(outPath)) {
-      fs.writeFileSync(outPath, buf);
+  saveVideoCoverFromBase64(
+    trackId: string,
+    base64Jpeg: string | null,
+    durationSec?: number,
+  ): { coverHash?: string; durationSec?: number } {
+    let fileName: string | undefined;
+    if (base64Jpeg) {
+      const clean = base64Jpeg.replace(/^data:image\/\w+;base64,/, '');
+      const buf = Buffer.from(clean, 'base64');
+      const hash = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 20);
+      fileName = `${hash}.jpg`;
+      fs.mkdirSync(this.coverCacheDir, { recursive: true });
+      const outPath = path.join(this.coverCacheDir, fileName);
+      if (!fs.existsSync(outPath)) {
+        fs.writeFileSync(outPath, buf);
+      }
     }
+
+    const validDuration =
+      typeof durationSec === 'number' && Number.isFinite(durationSec) && durationSec > 0
+        ? Math.round(durationSec * 10) / 10
+        : undefined;
 
     const tracks = this.getLibraryTracks();
     let changed = false;
     const nextTracks = tracks.map((t) => {
-      if (t.id === trackId && t.coverHash !== fileName) {
+      if (t.id !== trackId) return t;
+      const patch: Partial<MediaItem> = {};
+      if (fileName && t.coverHash !== fileName) {
+        patch.coverHash = fileName;
         changed = true;
-        return { ...t, coverHash: fileName };
       }
-      return t;
+      if (validDuration && (!t.durationSec || t.durationSec <= 0)) {
+        patch.durationSec = validDuration;
+        changed = true;
+      }
+      return Object.keys(patch).length > 0 ? { ...t, ...patch } : t;
     });
     if (changed) {
       this.saveLibraryTracks(nextTracks);
     }
-    return fileName;
+    return { coverHash: fileName, durationSec: validDuration };
   }
 
   saveBackgroundImageFromFile(sourcePath: string): string {

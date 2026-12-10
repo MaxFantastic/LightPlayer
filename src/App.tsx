@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { UploadCloud, X } from 'lucide-react';
 import { AmbientBackdrop } from './components/AmbientBackdrop';
 import { CompactOverlayView } from './components/CompactOverlayView';
+import { ContextMenu } from './components/ContextMenu';
 import { MiniPipOverlay } from './components/MiniPipOverlay';
 import { QueueDrawer } from './components/QueueDrawer';
 import { Sidebar } from './components/Sidebar';
@@ -14,6 +15,7 @@ import { MusicView } from './views/MusicView';
 import { NowPlayingView } from './views/NowPlayingView';
 import { PlaylistsView } from './views/PlaylistsView';
 import { RecentView } from './views/RecentView';
+import { SearchView } from './views/SearchView';
 import { SettingsView } from './views/SettingsView';
 import { VideoView } from './views/VideoView';
 
@@ -66,6 +68,8 @@ const AppContent: React.FC = () => {
         return <HomeView />;
       case 'recent':
         return <RecentView />;
+      case 'search':
+        return <SearchView />;
       case 'music':
         return <MusicView />;
       case 'videos':
@@ -105,6 +109,7 @@ const AppContent: React.FC = () => {
       </div>
 
       <TransportBar overlay={isVideoImmersive} autoHidden={isVideoImmersive && videoIdleHidden} />
+      <ContextMenu />
 
       {playbackError && (
         <div

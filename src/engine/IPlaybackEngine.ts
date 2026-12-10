@@ -43,6 +43,7 @@ export interface IPlaybackEngine {
   setVolume(volume01: number): void;
   setMuted(muted: boolean): void;
   setPlaybackRate(rate: number): void;
+  setEqBands(gainsDb: number[]): void;
 
   getCurrentTime(): number;
   getDuration(): number;

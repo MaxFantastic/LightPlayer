@@ -1940,3 +1940,161 @@ body,
   border: 1px solid var(--glass-border-side);
   flex-shrink: 0;
 }
+
+/* --- Seekbar Hover Preview Tooltip --- */
+.seek-slider-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.seek-hover-tooltip {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  transform: translateX(-50%);
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: rgba(12, 16, 26, 0.88);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+/* --- Lossless & Video Duration Micro-Badges --- */
+.lossless-badge {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+}
+
+.video-duration-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: rgba(0, 0, 0, 0.68);
+  color: #ffffff;
+}
+
+/* --- Right-Click Context Menu --- */
+.context-menu {
+  position: fixed;
+  z-index: 90;
+  padding: 6px;
+  border-radius: 11px;
+  background: var(--glass-transport);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: viewEnter 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.context-menu-header {
+  padding: 5px 10px 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: 1px solid var(--glass-border-side);
+  margin-bottom: 3px;
+}
+
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.context-menu-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.context-menu-divider {
+  height: 1px;
+  background: var(--glass-border-side);
+  margin: 3px 6px;
+}
+
+.context-menu-sub {
+  margin: 2px 4px 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--glass-recessed);
+  border: 1px solid var(--glass-border-side);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.context-menu-sub-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.context-menu-sub-item:hover {
+  background: var(--glass-surface-hover);
+}
+
+.context-menu-new-pl {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 4px;
+  margin-top: 2px;
+  border-top: 1px solid var(--glass-border-side);
+}
+
+/* --- 5-Band EQ Popover --- */
+.eq-popover {
+  position: absolute;
+  right: 16px;
+  bottom: calc(var(--transport-height) + 12px);
+  width: 316px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--glass-transport);
+  z-index: 40;
+  animation: viewEnter 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}

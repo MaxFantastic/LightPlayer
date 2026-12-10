@@ -22,6 +22,7 @@ const V1_EXTENSIONS = [
 ];
 
 const V2_HINT_EXTENSIONS = new Set(['.mkv', '.avi', '.wmv', '.flv', '.ts', '.rmvb']);
+const EQ_FREQUENCIES = [60, 230, 910, 3600, 14000];
 
 export class Html5MediaEngine implements IPlaybackEngine {
   readonly name = 'Html5MediaEngine (V1)';
@@ -33,9 +34,12 @@ export class Html5MediaEngine implements IPlaybackEngine {
   private currentFileExt = '';
   private currentKind: MediaKind = 'audio';
   private pendingStartAtSec = 0;
+  private audioCtx: AudioContext | null = null;
+  private eqFilters: BiquadFilterNode[] = [];
 
   constructor() {
     this.mediaEl = document.createElement('video');
+    this.mediaEl.crossOrigin = 'anonymous';
     this.mediaEl.preload = 'metadata';
     this.mediaEl.playsInline = true;
     this.mediaEl.style.width = '100%';
@@ -113,6 +117,9 @@ export class Html5MediaEngine implements IPlaybackEngine {
   }
 
   async play(): Promise<void> {
+    if (this.audioCtx && this.audioCtx.state === 'suspended') {
+      await this.audioCtx.resume();
+    }
     await this.mediaEl.play();
   }
 
@@ -137,6 +144,38 @@ export class Html5MediaEngine implements IPlaybackEngine {
 
   setPlaybackRate(rate: number): void {
     this.mediaEl.playbackRate = rate;
+  }
+
+  private ensureEqGraph(): void {
+    if (this.audioCtx) return;
+    const ctx = new AudioContext();
+    const source = ctx.createMediaElementSource(this.mediaEl);
+    const filters: BiquadFilterNode[] = EQ_FREQUENCIES.map((freq, idx) => {
+      const f = ctx.createBiquadFilter();
+      f.type = idx === 0 ? 'lowshelf' : idx === EQ_FREQUENCIES.length - 1 ? 'highshelf' : 'peaking';
+      f.frequency.value = freq;
+      f.Q.value = 1.0;
+      f.gain.value = 0;
+      return f;
+    });
+    let prev: AudioNode = source;
+    for (const f of filters) {
+      prev.connect(f);
+      prev = f;
+    }
+    prev.connect(ctx.destination);
+    this.audioCtx = ctx;
+    this.eqFilters = filters;
+  }
+
+  setEqBands(gainsDb: number[]): void {
+    const hasActiveBand = gainsDb.some((g) => Math.abs(g) > 0.05);
+    if (!this.audioCtx && !hasActiveBand) return;
+    this.ensureEqGraph();
+    this.eqFilters.forEach((f, idx) => {
+      const g = Number(gainsDb[idx] ?? 0);
+      f.gain.value = Math.max(-12, Math.min(12, g));
+    });
   }
 
   getCurrentTime(): number {
@@ -220,5 +259,10 @@ export class Html5MediaEngine implements IPlaybackEngine {
     this.mediaEl.removeAttribute('src');
     this.mediaEl.load();
     this.listeners.clear();
+    if (this.audioCtx) {
+      void this.audioCtx.close();
+      this.audioCtx = null;
+      this.eqFilters = [];
+    }
   }
 }
