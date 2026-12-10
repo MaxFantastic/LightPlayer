@@ -134,7 +134,12 @@ function captureVideoJpegBase64(video: HTMLVideoElement): string | null {
 
   ctx.drawImage(video, 0, 0, targetW, targetH);
   const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
-  return dataUrl.replace(/^data:image\/jpeg;base64,/, '');
+  const base64 = dataUrl.replace(/^data:image\/jpeg;base64,/, '');
+  return base64.length > 100 ? base64 : null;
+}
+
+function nextPaintFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
 /**
@@ -151,7 +156,7 @@ export async function extractFirstValidVideoFrame(videoUrl: string): Promise<str
   try {
     video.src = videoUrl;
     video.load();
-    await waitForEvent(video, 'loadedmetadata', 8000);
+    await waitForEvent(video, 'loadeddata', 10000);
 
     const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 10;
     const minT = Math.min(0.05, duration * 0.02);
@@ -188,8 +193,11 @@ export async function extractFirstValidVideoFrame(videoUrl: string): Promise<str
     let bestTime = probes[0] ?? 0.1;
 
     for (const t of probes) {
-      video.currentTime = t;
-      await waitForEvent(video, 'seeked', 2800);
+      if (Math.abs(video.currentTime - t) > 0.02) {
+        video.currentTime = t;
+        await waitForEvent(video, 'seeked', 3200);
+      }
+      await nextPaintFrame();
       sampleCtx.drawImage(video, 0, 0, sampleW, sampleH);
       const imgData = sampleCtx.getImageData(0, 0, sampleW, sampleH);
       const stats = isValidPatternFrame(imgData.data, sampleW, sampleH);
@@ -207,7 +215,8 @@ export async function extractFirstValidVideoFrame(videoUrl: string): Promise<str
     // Fallback to highest-scoring probe frame if all were ultra-minimalist
     if (Math.abs(video.currentTime - bestTime) > 0.05) {
       video.currentTime = bestTime;
-      await waitForEvent(video, 'seeked', 2800);
+      await waitForEvent(video, 'seeked', 3200);
+      await nextPaintFrame();
     }
     return captureVideoJpegBase64(video);
   } catch {

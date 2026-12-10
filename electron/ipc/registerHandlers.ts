@@ -47,8 +47,16 @@ export function registerIpcHandlers(params: {
         win.webContents.send('library:scanProgress', progress);
       }
     });
-    store.saveLibraryTracks(updated);
-    return updated;
+    const latestExisting = store.getLibraryTracks();
+    const coverById = new Map<string, string>();
+    for (const t of latestExisting) {
+      if (t.coverHash) coverById.set(t.id, t.coverHash);
+    }
+    const merged = updated.map((t) =>
+      !t.coverHash && coverById.has(t.id) ? { ...t, coverHash: coverById.get(t.id) } : t,
+    );
+    store.saveLibraryTracks(merged);
+    return merged;
   };
 
   // --- Dialogs & Shell ---

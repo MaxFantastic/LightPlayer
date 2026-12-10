@@ -334,38 +334,30 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
   }, [currentTrack?.id, currentTrack?.path, currentTrack?.kind, engine]);
 
-  // Background extraction of first valid video frame as persistent cover thumbnail
-  const inFlightVideoCoversRef = useRef<Set<string>>(new Set());
+  // Mount-scoped persistent queue for extracting first valid video frames without StrictMode/scan cancellations
+  const isMountedRef = useRef(true);
+  const thumbQueueRef = useRef<MediaItem[]>([]);
+  const thumbSeenIdsRef = useRef<Set<string>>(new Set());
+  const activeThumbWorkersRef = useRef(0);
+
   useEffect(() => {
-    const candidates = [...tracks, ...queue].filter(
-      (item) =>
-        item.kind === 'video' &&
-        !item.coverHash &&
-        !inFlightVideoCoversRef.current.has(item.id),
-    );
-    if (candidates.length === 0) return;
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
-    const uniqueMap = new Map<string, MediaItem>();
-    for (const c of candidates) {
-      if (!uniqueMap.has(c.id)) uniqueMap.set(c.id, c);
-    }
-    const workList = [...uniqueMap.values()];
-    for (const item of workList) {
-      inFlightVideoCoversRef.current.add(item.id);
-    }
-
-    let cancelled = false;
-    let cursor = 0;
-
-    const worker = async () => {
-      while (!cancelled && cursor < workList.length) {
-        const item = workList[cursor++];
+  const pumpVideoThumbQueue = useCallback(() => {
+    const runWorker = async () => {
+      while (isMountedRef.current && thumbQueueRef.current.length > 0) {
+        const item = thumbQueueRef.current.shift();
+        if (!item) break;
         const base64 = await extractFirstValidVideoFrame(buildMediaStreamUrl(item.path));
-        if (!base64 || cancelled) continue;
+        if (!base64 || !isMountedRef.current) continue;
 
         try {
           const coverHash = await window.lightPlayer.saveVideoCover(item.id, base64);
-          if (cancelled || !coverHash) continue;
+          if (!isMountedRef.current || !coverHash) continue;
 
           setTracks((prev) =>
             prev.map((t) => (t.id === item.id ? { ...t, coverHash } : t)),
@@ -374,20 +366,31 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             prev.map((t) => (t.id === item.id ? { ...t, coverHash } : t)),
           );
         } catch {
-          // ignore transient extraction failure
+          // ignore transient cover save error
         }
       }
+      activeThumbWorkersRef.current = Math.max(0, activeThumbWorkersRef.current - 1);
     };
 
-    const concurrency = Math.min(2, workList.length);
-    for (let i = 0; i < concurrency; i++) {
-      void worker();
+    while (activeThumbWorkersRef.current < 2 && thumbQueueRef.current.length > 0) {
+      activeThumbWorkersRef.current += 1;
+      void runWorker();
     }
+  }, []);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [tracks, queue]);
+  useEffect(() => {
+    let added = false;
+    for (const item of [...tracks, ...queue]) {
+      if (item.kind === 'video' && !item.coverHash && !thumbSeenIdsRef.current.has(item.id)) {
+        thumbSeenIdsRef.current.add(item.id);
+        thumbQueueRef.current.push(item);
+        added = true;
+      }
+    }
+    if (added) {
+      pumpVideoThumbQueue();
+    }
+  }, [tracks, queue, pumpVideoThumbQueue]);
 
   const loadAndPlayItem = useCallback(
     async (item: MediaItem) => {

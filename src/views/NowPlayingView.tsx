@@ -46,6 +46,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
   const lineRefs = useRef<(HTMLDivElement | null)[]>([]);
   const scrollAnimRafRef = useRef<number | null>(null);
   const [userScrolling, setUserScrolling] = useState(false);
+  const [videoIdle, setVideoIdle] = useState(false);
   const [liveLyricIndex, setLiveLyricIndex] = useState<number>(activeLyricIndex);
   const scrollCooldownRef = useRef<number | null>(null);
   const idleTimerRef = useRef<number | null>(null);
@@ -89,14 +90,17 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
   // Video mouse idle auto-hide (2 seconds)
   useEffect(() => {
     if (!isVideo) {
+      setVideoIdle(false);
       onVideoActivityChange?.(false);
       return;
     }
 
     const wakeUp = () => {
+      setVideoIdle(false);
       onVideoActivityChange?.(false);
       if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
       idleTimerRef.current = window.setTimeout(() => {
+        setVideoIdle(true);
         onVideoActivityChange?.(true);
       }, 2000);
     };
@@ -108,6 +112,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
       if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
       window.removeEventListener('mousemove', wakeUp);
       window.removeEventListener('keydown', wakeUp);
+      setVideoIdle(false);
       onVideoActivityChange?.(false);
     };
   }, [isVideo, onVideoActivityChange]);
@@ -193,23 +198,17 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
 
   if (isVideo) {
     return (
-      <div className="video-stage" onDoubleClick={toggleFullscreen}>
+      <div className={`video-stage${videoIdle ? ' is-idle' : ''}`} onDoubleClick={toggleFullscreen}>
         <div ref={videoHostRef} className="video-host-mount" />
 
-        <div
-          style={{
-            position: 'absolute',
-            top: 54,
-            right: 20,
-            display: 'flex',
-            gap: 8,
-            opacity: 0.9,
-          }}
-        >
+        <div className={`video-stage-actions${videoIdle ? ' is-auto-hidden' : ''}`}>
           <button
             className="glass-button"
-            style={{ background: 'rgba(12,16,26,0.68)', color: '#fff' }}
-            onClick={() => void pickSubtitle()}
+            style={{ background: 'rgba(12,16,26,0.72)', color: '#fff' }}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              void pickSubtitle();
+            }}
           >
             <Captions size={14} />
             <span>{activeSubtitle ? `字幕: ${activeSubtitle.label}` : '加载字幕 (.srt/.vtt)'}</span>
@@ -217,16 +216,22 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
           {activeSubtitle && (
             <button
               className="glass-button"
-              style={{ background: 'rgba(12,16,26,0.68)', color: '#fff' }}
-              onClick={toggleSubtitleEnabled}
+              style={{ background: 'rgba(12,16,26,0.72)', color: '#fff' }}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                toggleSubtitleEnabled();
+              }}
             >
               {subtitleEnabled ? '隐藏字幕' : '显示字幕'}
             </button>
           )}
           <button
             className="glass-button"
-            style={{ background: 'rgba(12,16,26,0.68)', color: '#fff' }}
-            onClick={toggleFullscreen}
+            style={{ background: 'rgba(12,16,26,0.72)', color: '#fff' }}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              toggleFullscreen();
+            }}
           >
             {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
             <span>{isFullscreen ? '退出全屏' : '全屏'}</span>
