@@ -13,6 +13,7 @@ import { HomeView } from './views/HomeView';
 import { MusicView } from './views/MusicView';
 import { NowPlayingView } from './views/NowPlayingView';
 import { PlaylistsView } from './views/PlaylistsView';
+import { RecentView } from './views/RecentView';
 import { SettingsView } from './views/SettingsView';
 import { VideoView } from './views/VideoView';
 
@@ -63,6 +64,8 @@ const AppContent: React.FC = () => {
     switch (activeView) {
       case 'home':
         return <HomeView />;
+      case 'recent':
+        return <RecentView />;
       case 'music':
         return <MusicView />;
       case 'videos':

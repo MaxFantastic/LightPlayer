@@ -15,6 +15,7 @@ import {
 } from '../engine/colorExtractor';
 import { findActiveLyricIndex, LyricLine, parseLrc } from '../engine/lrcParser';
 import { extractFirstValidVideoFrame } from '../engine/videoThumbnailer';
+import { getRelativeLuminance, hexToRgbTuple } from '../utils/colorMath';
 import {
   AppSettings,
   CacheStats,
@@ -124,6 +125,16 @@ const DEFAULT_SETTINGS_INIT: AppSettings = {
   schemaVersion: 1,
   theme: 'dark',
   glassMode: 'liquid',
+  backgroundMode: 'gemini-mesh',
+  solidAccentHex: '#ec4141',
+  geminiColorSource: 'gemini',
+  customPalette: {
+    baseHex: '#121829',
+    secondaryHex: '#5b3cc4',
+    accentHex: '#3b82f6',
+    blendStyle: 'mesh',
+    intensity: 68,
+  },
   libraryRoots: [],
   sidebarCollapsed: false,
   showMiniLyricsInBar: true,
@@ -140,6 +151,8 @@ const DEFAULT_STATE_INIT: PlaybackPersistedState = {
   lastMuted: false,
   repeatMode: 'off',
   shuffle: false,
+  totalPlayCount: 0,
+  totalListenSec: 0,
 };
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -189,6 +202,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const currentTrack = currentIndex >= 0 && currentIndex < queue.length ? queue[currentIndex] : null;
   const playbackStateRef = useRef(playbackState);
   playbackStateRef.current = playbackState;
+  const coverPaletteRef = useRef(DEFAULT_AMBIENT_PALETTE);
 
   const persistPlaybackState = useCallback((updater: (prev: PlaybackPersistedState) => PlaybackPersistedState) => {
     setPlaybackState((prev) => {
@@ -210,23 +224,48 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setNavHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev));
   }, []);
 
-  // Apply theme & glass attributes to <html>
+  // Apply theme, glass, and 3-mode background attributes + accent colors to <html>
   useEffect(() => {
     const applyTheme = () => {
-      const resolved =
-        settings.theme === 'system'
-          ? window.matchMedia('(prefers-color-scheme: light)').matches
-            ? 'light'
-            : 'dark'
-          : settings.theme;
-      document.documentElement.setAttribute('data-theme', resolved);
-      document.documentElement.setAttribute('data-glass', settings.glassMode);
+      let resolved: 'dark' | 'light' = 'dark';
+      if (settings.backgroundMode === 'custom-palette') {
+        resolved = getRelativeLuminance(settings.customPalette.baseHex) > 0.54 ? 'light' : 'dark';
+      } else {
+        resolved =
+          settings.theme === 'system'
+            ? window.matchMedia('(prefers-color-scheme: light)').matches
+              ? 'light'
+              : 'dark'
+            : settings.theme;
+      }
+
+      const rootEl = document.documentElement;
+      rootEl.setAttribute('data-theme', resolved);
+      rootEl.setAttribute('data-glass', settings.glassMode);
+      rootEl.setAttribute('data-bg-mode', settings.backgroundMode);
+
+      if (settings.backgroundMode === 'solid') {
+        rootEl.style.setProperty('--accent-rgb', hexToRgbTuple(settings.solidAccentHex));
+      } else if (settings.backgroundMode === 'custom-palette') {
+        rootEl.style.setProperty('--accent-rgb', hexToRgbTuple(settings.customPalette.accentHex));
+      } else if (settings.geminiColorSource === 'cover') {
+        rootEl.style.setProperty('--accent-rgb', coverPaletteRef.current.primary);
+      } else {
+        rootEl.style.setProperty('--accent-rgb', '66, 133, 244');
+      }
     };
     applyTheme();
     const mq = window.matchMedia('(prefers-color-scheme: light)');
     mq.addEventListener('change', applyTheme);
     return () => mq.removeEventListener('change', applyTheme);
-  }, [settings.theme, settings.glassMode]);
+  }, [
+    settings.theme,
+    settings.glassMode,
+    settings.backgroundMode,
+    settings.solidAccentHex,
+    settings.geminiColorSource,
+    settings.customPalette,
+  ]);
 
   // Initial hydrate from Electron main store + library
   useEffect(() => {
@@ -291,22 +330,52 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     const coverUrl = buildCoverUrl(currentTrack?.coverHash);
     if (!coverUrl) {
+      coverPaletteRef.current = DEFAULT_AMBIENT_PALETTE;
       document.documentElement.style.setProperty('--ambient-1', DEFAULT_AMBIENT_PALETTE.primary);
       document.documentElement.style.setProperty('--ambient-2', DEFAULT_AMBIENT_PALETTE.secondary);
       document.documentElement.style.setProperty('--ambient-3', DEFAULT_AMBIENT_PALETTE.tertiary);
+      if (settings.backgroundMode === 'gemini-mesh' && settings.geminiColorSource === 'cover') {
+        document.documentElement.style.setProperty('--accent-rgb', DEFAULT_AMBIENT_PALETTE.primary);
+      }
       return;
     }
     let cancelled = false;
     void extractPaletteFromImage(coverUrl).then((palette) => {
       if (cancelled) return;
+      coverPaletteRef.current = palette;
       document.documentElement.style.setProperty('--ambient-1', palette.primary);
       document.documentElement.style.setProperty('--ambient-2', palette.secondary);
       document.documentElement.style.setProperty('--ambient-3', palette.tertiary);
+      if (settings.backgroundMode === 'gemini-mesh' && settings.geminiColorSource === 'cover') {
+        document.documentElement.style.setProperty('--accent-rgb', palette.primary);
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [currentTrack?.coverHash]);
+  }, [currentTrack?.coverHash, settings.backgroundMode, settings.geminiColorSource]);
+
+  // Track real listening / watching seconds while playing
+  useEffect(() => {
+    if (!isPlaying || !currentTrack) return;
+    let lastTick = Date.now();
+    const flush = () => {
+      const now = Date.now();
+      const deltaSec = Math.floor((now - lastTick) / 1000);
+      if (deltaSec > 0) {
+        lastTick += deltaSec * 1000;
+        persistPlaybackState((prev) => ({
+          ...prev,
+          totalListenSec: (prev.totalListenSec ?? 0) + deltaSec,
+        }));
+      }
+    };
+    const timer = window.setInterval(flush, 15000);
+    return () => {
+      window.clearInterval(timer);
+      flush();
+    };
+  }, [isPlaying, currentTrack?.id, persistPlaybackState]);
 
   // Load lyrics & sidecar subtitles whenever currentTrack changes
   useEffect(() => {
@@ -418,6 +487,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       persistPlaybackState((prev) => ({
         ...prev,
         recentIds: [item.id, ...prev.recentIds.filter((id) => id !== item.id)].slice(0, 40),
+        totalPlayCount: (prev.totalPlayCount ?? 0) + 1,
       }));
     },
     [engine, persistPlaybackState, playbackRate],

@@ -3,6 +3,17 @@ export type MediaKind = 'audio' | 'video';
 export type ThemeMode = 'dark' | 'light' | 'system';
 export type GlassMode = 'liquid' | 'lite';
 export type RepeatMode = 'off' | 'all' | 'one';
+export type BackgroundMode = 'solid' | 'gemini-mesh' | 'custom-palette';
+export type GeminiColorSource = 'gemini' | 'cover';
+export type CustomBlendStyle = 'solid' | 'gradient' | 'mesh';
+
+export interface CustomPaletteConfig {
+  baseHex: string;
+  secondaryHex: string;
+  accentHex: string;
+  blendStyle: CustomBlendStyle;
+  intensity: number;
+}
 
 export interface LibraryRoot {
   id: string;
@@ -76,6 +87,10 @@ export interface AppSettings {
   schemaVersion: number;
   theme: ThemeMode;
   glassMode: GlassMode;
+  backgroundMode: BackgroundMode;
+  solidAccentHex: string;
+  geminiColorSource: GeminiColorSource;
+  customPalette: CustomPaletteConfig;
   libraryRoots: LibraryRoot[];
   sidebarCollapsed: boolean;
   showMiniLyricsInBar: boolean;
@@ -93,6 +108,8 @@ export interface PlaybackPersistedState {
   lastMuted: boolean;
   repeatMode: RepeatMode;
   shuffle: boolean;
+  totalPlayCount: number;
+  totalListenSec: number;
 }
 
 export interface LibrarySnapshot {

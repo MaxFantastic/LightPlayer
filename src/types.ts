@@ -2,10 +2,14 @@ import type { LightPlayerAPI } from '../electron/preload';
 
 export type {
   AppSettings,
+  BackgroundMode,
   BreadcrumbSegment,
   CacheStats,
+  CustomBlendStyle,
+  CustomPaletteConfig,
   FolderEntriesResult,
   FolderEntry,
+  GeminiColorSource,
   GlassMode,
   LibraryRoot,
   LibrarySnapshot,
@@ -24,6 +28,7 @@ export type {
 
 export type NavView =
   | 'home'
+  | 'recent'
   | 'music'
   | 'videos'
   | 'folders'

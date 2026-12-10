@@ -26,6 +26,16 @@ export const DEFAULT_SETTINGS: AppSettings = {
   schemaVersion: SCHEMA_VERSION,
   theme: 'dark',
   glassMode: 'liquid',
+  backgroundMode: 'gemini-mesh',
+  solidAccentHex: '#ec4141',
+  geminiColorSource: 'gemini',
+  customPalette: {
+    baseHex: '#121829',
+    secondaryHex: '#5b3cc4',
+    accentHex: '#3b82f6',
+    blendStyle: 'mesh',
+    intensity: 68,
+  },
   libraryRoots: [],
   sidebarCollapsed: false,
   showMiniLyricsInBar: true,
@@ -42,6 +52,8 @@ export const DEFAULT_PLAYBACK_STATE: PlaybackPersistedState = {
   lastMuted: false,
   repeatMode: 'off',
   shuffle: false,
+  totalPlayCount: 0,
+  totalListenSec: 0,
 };
 
 export class StoreService {
@@ -91,6 +103,10 @@ export class StoreService {
       ...DEFAULT_SETTINGS,
       ...parsed,
       schemaVersion: SCHEMA_VERSION,
+      customPalette: {
+        ...DEFAULT_SETTINGS.customPalette,
+        ...(parsed.customPalette ?? {}),
+      },
       libraryRoots: Array.isArray(parsed.libraryRoots) ? parsed.libraryRoots : [],
     };
   }
@@ -100,6 +116,10 @@ export class StoreService {
       ...DEFAULT_SETTINGS,
       ...settings,
       schemaVersion: SCHEMA_VERSION,
+      customPalette: {
+        ...DEFAULT_SETTINGS.customPalette,
+        ...(settings.customPalette ?? {}),
+      },
     };
     this.writeJsonAtomic(this.settingsPath, next);
     return next;

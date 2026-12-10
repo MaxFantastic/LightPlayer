@@ -1,8 +1,18 @@
 import React from 'react';
-import { FolderPlus, RefreshCw, Trash2 } from 'lucide-react';
+import { FolderPlus, Palette, RefreshCw, Sparkles, Square, Trash2 } from 'lucide-react';
+import { SuperPalettePanel } from '../components/SuperPalettePanel';
 import { usePlayer } from '../state/PlayerContext';
-import { GlassMode, ThemeMode } from '../types';
+import { BackgroundMode, GeminiColorSource, GlassMode, ThemeMode } from '../types';
 import { formatBytes } from '../utils/format';
+
+const SOLID_ACCENTS = [
+  { name: '网易经典红', hex: '#ec4141' },
+  { name: '深海蔚蓝', hex: '#2563eb' },
+  { name: '翡翠青绿', hex: '#10b981' },
+  { name: '暮光紫韵', hex: '#7c3aed' },
+  { name: '暖秋琥珀', hex: '#f59e0b' },
+  { name: '极简石墨', hex: '#64748b' },
+];
 
 export const SettingsView: React.FC = () => {
   const {
@@ -22,32 +32,144 @@ export const SettingsView: React.FC = () => {
       <div className="page-header">
         <div>
           <h1 className="page-title">设置</h1>
-          <p className="page-subtitle">个性化外观、Liquid Glass 材质强度与本地媒体目录管理</p>
+          <p className="page-subtitle">个性化背景主题、超级调色盘、Liquid Glass 材质与媒体目录</p>
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 820 }}>
-        {/* Appearance */}
-        <section className="glass-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ fontSize: 15, fontWeight: 600 }}>外观与 Liquid Glass 材质</div>
-
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-            <div>
-              <div style={{ fontSize: 13.5, fontWeight: 500 }}>主题模式</div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>深色模式更能凸显液态玻璃与动态氛围光晕</div>
-            </div>
-            <div className="segmented-control">
-              {(['dark', 'light', 'system'] as ThemeMode[]).map((t) => (
-                <button
-                  key={t}
-                  className={`segment-btn${settings.theme === t ? ' is-active' : ''}`}
-                  onClick={() => void updateSettings({ theme: t })}
-                >
-                  {t === 'dark' ? '深色' : t === 'light' ? '浅色' : '跟随系统'}
-                </button>
-              ))}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 860 }}>
+        {/* 3-Mode Background Studio */}
+        <section className="glass-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div>
+            <div style={{ fontSize: 15.5, fontWeight: 600 }}>背景主题与色彩工作室</div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+              可在网易云式纯色、Gemini 动态弥散流光、以及超级调色盘自定义间随时切换
             </div>
           </div>
+
+          <div className="bg-mode-grid">
+            {(
+              [
+                {
+                  id: 'solid',
+                  title: '纯色主题',
+                  desc: '类似网易云音乐的克制纯色底布，专注内容本身',
+                  icon: <Square size={16} />,
+                },
+                {
+                  id: 'gemini-mesh',
+                  title: '弥散色主题',
+                  desc: '模仿移动端 Gemini 的动态流动弥散彩色光晕',
+                  icon: <Sparkles size={16} />,
+                },
+                {
+                  id: 'custom-palette',
+                  title: '自定义 · 超级调色盘',
+                  desc: '参考 QQNT 超级调色盘，自由调制底色与流光',
+                  icon: <Palette size={16} />,
+                },
+              ] as { id: BackgroundMode; title: string; desc: string; icon: React.ReactNode }[]
+            ).map((mode) => {
+              const active = settings.backgroundMode === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  className={`bg-mode-card${active ? ' is-active' : ''}`}
+                  onClick={() => void updateSettings({ backgroundMode: mode.id })}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 13.5 }}>
+                    <span style={{ color: active ? 'var(--accent)' : 'var(--text-secondary)' }}>
+                      {mode.icon}
+                    </span>
+                    <span>{mode.title}</span>
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45, textAlign: 'left' }}>
+                    {mode.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Sub-options depending on selected BackgroundMode */}
+          {settings.backgroundMode !== 'custom-palette' && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 500 }}>明暗色调</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>切换纯色或弥散光晕的深色 / 浅色基调</div>
+              </div>
+              <div className="segmented-control">
+                {(['dark', 'light', 'system'] as ThemeMode[]).map((t) => (
+                  <button
+                    key={t}
+                    className={`segment-btn${settings.theme === t ? ' is-active' : ''}`}
+                    onClick={() => void updateSettings({ theme: t })}
+                  >
+                    {t === 'dark' ? '深色' : t === 'light' ? '浅色' : '跟随系统'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {settings.backgroundMode === 'solid' && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 500 }}>纯色主题强调色</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>控制播放键、选中竖条与进度条色彩</div>
+              </div>
+              <div className="solid-swatches">
+                {SOLID_ACCENTS.map((item) => {
+                  const selected = settings.solidAccentHex.toLowerCase() === item.hex.toLowerCase();
+                  return (
+                    <button
+                      key={item.hex}
+                      className={`solid-swatch-btn${selected ? ' is-active' : ''}`}
+                      title={item.name}
+                      style={{ backgroundColor: item.hex }}
+                      onClick={() => void updateSettings({ solidAccentHex: item.hex })}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {settings.backgroundMode === 'gemini-mesh' && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 500 }}>弥散光晕色彩来源</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>默认 Gemini 多彩极光流光，也可切为跟随当前专辑封面取色</div>
+              </div>
+              <div className="segmented-control">
+                {(
+                  [
+                    { id: 'gemini', label: 'Gemini 经典流光' },
+                    { id: 'cover', label: '跟随封面取色' },
+                  ] as { id: GeminiColorSource; label: string }[]
+                ).map((src) => (
+                  <button
+                    key={src.id}
+                    className={`segment-btn${settings.geminiColorSource === src.id ? ' is-active' : ''}`}
+                    onClick={() => void updateSettings({ geminiColorSource: src.id })}
+                  >
+                    {src.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {settings.backgroundMode === 'custom-palette' && (
+            <SuperPalettePanel
+              value={settings.customPalette}
+              onChange={(next) => void updateSettings({ customPalette: next })}
+            />
+          )}
+        </section>
+
+        {/* Glass & Lyrics Options */}
+        <section className="glass-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ fontSize: 15, fontWeight: 600 }}>玻璃材质与歌词细节</div>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
             <div>

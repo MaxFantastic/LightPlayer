@@ -9,7 +9,6 @@ import {
   ListMusic,
   Music,
   Pin,
-  Search,
   Settings,
 } from 'lucide-react';
 import { usePlayer } from '../state/PlayerContext';
@@ -20,8 +19,6 @@ export const Sidebar: React.FC = () => {
     activeView,
     navigate,
     settings,
-    searchQuery,
-    setSearchQuery,
     roots,
     setActiveFolderPath,
     openLocalFiles,
@@ -32,7 +29,7 @@ export const Sidebar: React.FC = () => {
   const pinnedRoots = roots.filter((r) => r.pinned);
 
   const navItems: { id: NavView; label: string; icon: React.ReactNode }[] = [
-    { id: 'home', label: '最近播放', icon: <Clock size={18} /> },
+    { id: 'recent', label: '最近播放', icon: <Clock size={18} /> },
     { id: 'music', label: '音乐', icon: <Music size={18} /> },
     { id: 'videos', label: '视频', icon: <Film size={18} /> },
     { id: 'folders', label: '文件夹', icon: <Folder size={18} /> },
@@ -40,28 +37,8 @@ export const Sidebar: React.FC = () => {
     { id: 'now-playing', label: '正在播放', icon: <Disc3 size={18} /> },
   ];
 
-  const handleSearchChange = (val: string) => {
-    setSearchQuery(val);
-    if (val.trim() && activeView !== 'music' && activeView !== 'videos' && activeView !== 'folders') {
-      navigate('music');
-    }
-  };
-
   return (
     <aside className={`sidebar${collapsed ? ' is-collapsed' : ''}`}>
-      {!collapsed && (
-        <div className="search-box">
-          <Search size={15} className="search-icon" />
-          <input
-            id="lp-global-search"
-            className="glass-input"
-            placeholder="搜索歌曲、视频、文件夹 (Ctrl+F)"
-            value={searchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
-          />
-        </div>
-      )}
-
       <div className="sidebar-scroll">
         <nav className="nav-section" aria-label="主导航">
           {navItems.map((item) => (
