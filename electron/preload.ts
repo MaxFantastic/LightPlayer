@@ -46,6 +46,8 @@ export const lightPlayerApi = {
   togglePinRoot: (rootId: string): Promise<LibraryRoot[]> =>
     ipcRenderer.invoke('library:togglePinRoot', rootId),
   scanLibrary: (): Promise<LibrarySnapshot> => ipcRenderer.invoke('library:scan'),
+  saveVideoCover: (trackId: string, base64Jpeg: string): Promise<string> =>
+    ipcRenderer.invoke('library:saveVideoCover', trackId, base64Jpeg),
   onScanProgress: (cb: (progress: ScanProgress) => void): (() => void) => {
     const handler = (_evt: Electron.IpcRendererEvent, progress: ScanProgress) => cb(progress);
     ipcRenderer.on('library:scanProgress', handler);

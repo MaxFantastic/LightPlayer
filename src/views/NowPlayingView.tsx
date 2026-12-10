@@ -229,7 +229,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
             onClick={toggleFullscreen}
           >
             {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-            <span>{isFullscreen ? '退出铺满' : '铺满屏幕'}</span>
+            <span>{isFullscreen ? '退出全屏' : '全屏'}</span>
           </button>
         </div>
       </div>

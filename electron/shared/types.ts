@@ -79,6 +79,7 @@ export interface AppSettings {
   libraryRoots: LibraryRoot[];
   sidebarCollapsed: boolean;
   showMiniLyricsInBar: boolean;
+  lastCompactPosition?: { x: number; y: number };
 }
 
 export interface PlaybackPersistedState {

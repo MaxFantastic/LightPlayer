@@ -14,6 +14,7 @@ import {
   extractPaletteFromImage,
 } from '../engine/colorExtractor';
 import { findActiveLyricIndex, LyricLine, parseLrc } from '../engine/lrcParser';
+import { extractFirstValidVideoFrame } from '../engine/videoThumbnailer';
 import {
   AppSettings,
   CacheStats,
@@ -332,6 +333,61 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       cancelled = true;
     };
   }, [currentTrack?.id, currentTrack?.path, currentTrack?.kind, engine]);
+
+  // Background extraction of first valid video frame as persistent cover thumbnail
+  const inFlightVideoCoversRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const candidates = [...tracks, ...queue].filter(
+      (item) =>
+        item.kind === 'video' &&
+        !item.coverHash &&
+        !inFlightVideoCoversRef.current.has(item.id),
+    );
+    if (candidates.length === 0) return;
+
+    const uniqueMap = new Map<string, MediaItem>();
+    for (const c of candidates) {
+      if (!uniqueMap.has(c.id)) uniqueMap.set(c.id, c);
+    }
+    const workList = [...uniqueMap.values()];
+    for (const item of workList) {
+      inFlightVideoCoversRef.current.add(item.id);
+    }
+
+    let cancelled = false;
+    let cursor = 0;
+
+    const worker = async () => {
+      while (!cancelled && cursor < workList.length) {
+        const item = workList[cursor++];
+        const base64 = await extractFirstValidVideoFrame(buildMediaStreamUrl(item.path));
+        if (!base64 || cancelled) continue;
+
+        try {
+          const coverHash = await window.lightPlayer.saveVideoCover(item.id, base64);
+          if (cancelled || !coverHash) continue;
+
+          setTracks((prev) =>
+            prev.map((t) => (t.id === item.id ? { ...t, coverHash } : t)),
+          );
+          setQueue((prev) =>
+            prev.map((t) => (t.id === item.id ? { ...t, coverHash } : t)),
+          );
+        } catch {
+          // ignore transient extraction failure
+        }
+      }
+    };
+
+    const concurrency = Math.min(2, workList.length);
+    for (let i = 0; i < concurrency; i++) {
+      void worker();
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tracks, queue]);
 
   const loadAndPlayItem = useCallback(
     async (item: MediaItem) => {

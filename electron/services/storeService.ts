@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -191,5 +192,31 @@ export class StoreService {
       // ignore cleanup error
     }
     return this.getCacheStats();
+  }
+
+  saveVideoCoverFromBase64(trackId: string, base64Jpeg: string): string {
+    const clean = base64Jpeg.replace(/^data:image\/\w+;base64,/, '');
+    const buf = Buffer.from(clean, 'base64');
+    const hash = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 20);
+    const fileName = `${hash}.jpg`;
+    fs.mkdirSync(this.coverCacheDir, { recursive: true });
+    const outPath = path.join(this.coverCacheDir, fileName);
+    if (!fs.existsSync(outPath)) {
+      fs.writeFileSync(outPath, buf);
+    }
+
+    const tracks = this.getLibraryTracks();
+    let changed = false;
+    const nextTracks = tracks.map((t) => {
+      if (t.id === trackId && t.coverHash !== fileName) {
+        changed = true;
+        return { ...t, coverHash: fileName };
+      }
+      return t;
+    });
+    if (changed) {
+      this.saveLibraryTracks(nextTracks);
+    }
+    return fileName;
   }
 }

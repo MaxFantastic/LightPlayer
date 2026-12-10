@@ -166,6 +166,10 @@ export function registerIpcHandlers(params: {
     return { roots: settings.libraryRoots, tracks };
   });
 
+  ipcMain.handle('library:saveVideoCover', (_evt, trackId: string, base64Jpeg: string) => {
+    return store.saveVideoCoverFromBase64(trackId, base64Jpeg);
+  });
+
   ipcMain.handle('folder:listEntries', async (_evt, dirPath: string, flatten: boolean) => {
     const settings = store.getSettings();
     const tracks = store.getLibraryTracks();

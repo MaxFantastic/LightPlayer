@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Film, FolderOpen, FolderPlus, LayoutGrid, List, Play } from 'lucide-react';
 import { TrackListRow } from '../components/TrackListRow';
 import { usePlayer } from '../state/PlayerContext';
-import { formatDuration } from '../utils/format';
+import { buildCoverUrl, formatDuration } from '../utils/format';
 
 export const VideoView: React.FC = () => {
   const { tracks, searchQuery, playbackState, playTracks, addLibraryFolder, openLocalFiles } =
@@ -77,6 +77,7 @@ export const VideoView: React.FC = () => {
         <div className="video-grid">
           {videoTracks.map((item, idx) => {
             const resumeSec = playbackState.resumePositions[item.id] ?? 0;
+            const cover = buildCoverUrl(item.coverHash);
             return (
               <div
                 key={item.id}
@@ -84,16 +85,20 @@ export const VideoView: React.FC = () => {
                 onClick={() => void playTracks(videoTracks, idx, true)}
               >
                 <div className="media-card-art is-video">
-                  <Film size={32} style={{ color: 'var(--text-secondary)' }} />
+                  {cover ? (
+                    <img src={cover} alt={item.title} />
+                  ) : (
+                    <Film size={32} style={{ color: 'var(--text-secondary)' }} />
+                  )}
                   <span
                     style={{
                       position: 'absolute',
                       left: 10,
                       top: 10,
                       padding: '2px 8px',
-                      borderRadius: 999,
+                      borderRadius: 6,
                       fontSize: 11,
-                      background: 'rgba(0,0,0,0.55)',
+                      background: 'rgba(0,0,0,0.62)',
                       color: '#fff',
                     }}
                   >

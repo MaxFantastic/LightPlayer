@@ -260,7 +260,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
 
               <button
                 className={`icon-btn${isFullscreen ? ' is-active' : ''}`}
-                title={isFullscreen ? '退出铺满 (F)' : '铺满屏幕 (F)'}
+                title={isFullscreen ? '退出全屏 (Esc/F)' : '全屏播放 (F)'}
                 onClick={toggleFullscreen}
               >
                 {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}

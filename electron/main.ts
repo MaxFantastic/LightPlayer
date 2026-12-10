@@ -9,17 +9,29 @@ import { StoreService } from './services/storeService';
 registerMediaScheme();
 
 let mainWindow: BrowserWindow | null = null;
+let storeService: StoreService | null = null;
 let savedNormalBounds: Rectangle = { x: 100, y: 80, width: 1260, height: 820 };
+let savedCompactPos: { x: number; y: number } | null = null;
 let wasMaximizedBeforeCompact = false;
 let wasMaximizedBeforeFullscreen = false;
 let isCompact = false;
 let isVideoFullscreen = false;
 let isTransitioningWindow = false;
 let transitionTimer: NodeJS.Timeout | null = null;
+let compactSaveTimer: NodeJS.Timeout | null = null;
+let leaveFullscreenFallbackTimer: NodeJS.Timeout | null = null;
+
+type PostLeaveFullscreenAction =
+  | null
+  | { type: 'restoreWindowed' }
+  | { type: 'restorePreFullscreen' }
+  | { type: 'enterCompact'; kind: 'audio' | 'video' };
+
+let pendingAfterLeaveFullscreen: PostLeaveFullscreenAction = null;
 
 const tempAllowedPaths = new Set<string>();
 
-function beginTransition(durationMs = 240): void {
+function beginTransition(durationMs = 280): void {
   isTransitioningWindow = true;
   if (transitionTimer) clearTimeout(transitionTimer);
   transitionTimer = setTimeout(() => {
@@ -38,10 +50,52 @@ function getSafeNormalBounds(): Rectangle {
   return { x, y, width, height };
 }
 
+function computeCompactBounds(kind: 'audio' | 'video'): Rectangle {
+  const width = kind === 'video' ? 440 : 380;
+  const height = kind === 'video' ? 272 : 144;
+
+  if (savedCompactPos) {
+    const display = screen.getDisplayMatching({
+      x: savedCompactPos.x,
+      y: savedCompactPos.y,
+      width,
+      height,
+    });
+    const wa = display.workArea;
+    const x = Math.max(wa.x, Math.min(savedCompactPos.x, wa.x + wa.width - width));
+    const y = Math.max(wa.y, Math.min(savedCompactPos.y, wa.y + wa.height - height));
+    return { x, y, width, height };
+  }
+
+  const refBounds = mainWindow ? mainWindow.getBounds() : savedNormalBounds;
+  const wa = screen.getDisplayMatching(refBounds).workArea;
+  return {
+    x: wa.x + wa.width - width - 24,
+    y: wa.y + wa.height - height - 24,
+    width,
+    height,
+  };
+}
+
+function persistCompactPosition(pos: { x: number; y: number }, immediate = false): void {
+  savedCompactPos = pos;
+  if (compactSaveTimer) clearTimeout(compactSaveTimer);
+  const write = () => {
+    if (!storeService) return;
+    const cur = storeService.getSettings();
+    storeService.saveSettings({ ...cur, lastCompactPosition: pos });
+  };
+  if (immediate) {
+    write();
+  } else {
+    compactSaveTimer = setTimeout(write, 250);
+  }
+}
+
 function getWindowStatePayload() {
   return {
     isMaximized: mainWindow ? mainWindow.isMaximized() : false,
-    isVideoFullscreen,
+    isVideoFullscreen: mainWindow ? isVideoFullscreen || mainWindow.isFullScreen() : false,
     compact: isCompact,
     isAlwaysOnTop: mainWindow ? mainWindow.isAlwaysOnTop() : false,
   };
@@ -54,57 +108,80 @@ function broadcastWindowState(): void {
   mainWindow.webContents.send('window:compactChange', { compact: payload.compact });
 }
 
+function applyCompactWindow(kind: 'audio' | 'video'): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  beginTransition(340);
+  isVideoFullscreen = false;
+  isCompact = true;
+
+  const needsUnmaximize = mainWindow.isMaximized();
+  if (needsUnmaximize) {
+    mainWindow.unmaximize();
+  }
+
+  const bounds = computeCompactBounds(kind);
+  const apply = () => {
+    if (!mainWindow || mainWindow.isDestroyed() || !isCompact) return;
+    mainWindow.setMaximizable(false);
+    mainWindow.setMinimumSize(320, kind === 'video' ? 180 : 128);
+    mainWindow.setResizable(kind === 'video');
+    mainWindow.setBounds(bounds, false);
+    mainWindow.setAlwaysOnTop(true, 'floating');
+    persistCompactPosition({ x: bounds.x, y: bounds.y }, true);
+    broadcastWindowState();
+  };
+
+  apply();
+  if (needsUnmaximize) {
+    setTimeout(apply, 70);
+  }
+}
+
 function enterCompactMode(kind: 'audio' | 'video'): void {
   if (!mainWindow) return;
-  const targetW = kind === 'video' ? 440 : 380;
-  const targetH = kind === 'video' ? 272 : 144;
-  const curBounds = mainWindow.getBounds();
-  const wa = screen.getDisplayMatching(curBounds).workArea;
 
   if (!isCompact) {
-    beginTransition(340);
-    wasMaximizedBeforeCompact = mainWindow.isMaximized() || isVideoFullscreen;
+    wasMaximizedBeforeCompact =
+      isVideoFullscreen || mainWindow.isFullScreen() ? wasMaximizedBeforeFullscreen : mainWindow.isMaximized();
+
     if (mainWindow.isFullScreen()) {
+      beginTransition(500);
+      isVideoFullscreen = false;
+      pendingAfterLeaveFullscreen = { type: 'enterCompact', kind };
       mainWindow.setFullScreen(false);
+      if (leaveFullscreenFallbackTimer) clearTimeout(leaveFullscreenFallbackTimer);
+      leaveFullscreenFallbackTimer = setTimeout(() => {
+        if (pendingAfterLeaveFullscreen?.type === 'enterCompact') {
+          const action = pendingAfterLeaveFullscreen;
+          pendingAfterLeaveFullscreen = null;
+          applyCompactWindow(action.kind);
+        }
+      }, 360);
+      return;
     }
-    isVideoFullscreen = false;
-    isCompact = true;
 
-    if (mainWindow.isMaximized()) {
-      mainWindow.unmaximize();
-    }
-
-    const x = wa.x + wa.width - targetW - 24;
-    const y = wa.y + wa.height - targetH - 24;
-
-    const applyCompact = () => {
-      if (!mainWindow || mainWindow.isDestroyed() || !isCompact) return;
-      mainWindow.setMaximizable(false);
-      mainWindow.setMinimumSize(320, kind === 'video' ? 180 : 128);
-      mainWindow.setResizable(kind === 'video');
-      mainWindow.setBounds({ x, y, width: targetW, height: targetH }, false);
-      mainWindow.setAlwaysOnTop(true, 'floating');
-      broadcastWindowState();
-    };
-
-    applyCompact();
-    if (wasMaximizedBeforeCompact) {
-      setTimeout(applyCompact, 70);
-    }
+    applyCompactWindow(kind);
   } else {
     beginTransition(180);
     mainWindow.setMinimumSize(320, kind === 'video' ? 180 : 128);
     mainWindow.setResizable(kind === 'video');
-    const x = Math.max(wa.x, Math.min(curBounds.x, wa.x + wa.width - targetW));
-    const y = Math.max(wa.y, Math.min(curBounds.y, wa.y + wa.height - targetH));
-    mainWindow.setBounds({ x, y, width: targetW, height: targetH }, false);
+    const cur = mainWindow.getBounds();
+    const width = kind === 'video' ? 440 : 380;
+    const height = kind === 'video' ? 272 : 144;
+    const wa = screen.getDisplayMatching(cur).workArea;
+    const x = Math.max(wa.x, Math.min(cur.x, wa.x + wa.width - width));
+    const y = Math.max(wa.y, Math.min(cur.y, wa.y + wa.height - height));
+    mainWindow.setBounds({ x, y, width, height }, false);
+    persistCompactPosition({ x, y }, true);
     broadcastWindowState();
   }
 }
 
 function exitCompactMode(notifyRenderer: boolean): void {
   if (!mainWindow || !isCompact) return;
-  beginTransition(300);
+  beginTransition(320);
+  const cur = mainWindow.getBounds();
+  persistCompactPosition({ x: cur.x, y: cur.y }, true);
   isCompact = false;
 
   mainWindow.setAlwaysOnTop(false);
@@ -120,10 +197,49 @@ function exitCompactMode(notifyRenderer: boolean): void {
         mainWindow.maximize();
         if (notifyRenderer) broadcastWindowState();
       }
-    }, 50);
+    }, 55);
   }
 
   if (notifyRenderer) {
+    broadcastWindowState();
+  }
+}
+
+function finalizeLeaveFullscreen(action: PostLeaveFullscreenAction): void {
+  if (leaveFullscreenFallbackTimer) {
+    clearTimeout(leaveFullscreenFallbackTimer);
+    leaveFullscreenFallbackTimer = null;
+  }
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+
+  isVideoFullscreen = false;
+
+  if (action?.type === 'enterCompact') {
+    applyCompactWindow(action.kind);
+    return;
+  }
+
+  mainWindow.setMinimumSize(940, 620);
+  mainWindow.setResizable(true);
+  mainWindow.setMaximizable(true);
+
+  const shouldRestoreWindowed =
+    action?.type === 'restoreWindowed' ||
+    (action?.type === 'restorePreFullscreen' && !wasMaximizedBeforeFullscreen);
+
+  if (shouldRestoreWindowed) {
+    wasMaximizedBeforeFullscreen = false;
+    if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize();
+    }
+    setTimeout(() => {
+      if (mainWindow && !mainWindow.isDestroyed() && !isCompact && !isVideoFullscreen) {
+        mainWindow.setBounds(getSafeNormalBounds(), false);
+        broadcastWindowState();
+      }
+    }, 50);
+  } else {
+    wasMaximizedBeforeFullscreen = false;
     broadcastWindowState();
   }
 }
@@ -135,68 +251,60 @@ function setVideoFullscreen(enabled: boolean): void {
     if (isCompact) {
       exitCompactMode(false);
     }
-    if (mainWindow.isFullScreen()) {
-      mainWindow.setFullScreen(false);
-    }
-    beginTransition(240);
+    beginTransition(450);
     wasMaximizedBeforeFullscreen = mainWindow.isMaximized();
     mainWindow.setMinimumSize(940, 620);
     mainWindow.setResizable(true);
     mainWindow.setMaximizable(true);
     isVideoFullscreen = true;
-
-    if (!mainWindow.isMaximized()) {
-      mainWindow.maximize();
-    }
+    mainWindow.setFullScreen(true);
     broadcastWindowState();
   } else {
-    beginTransition(240);
     if (mainWindow.isFullScreen()) {
+      beginTransition(450);
+      pendingAfterLeaveFullscreen = { type: 'restorePreFullscreen' };
       mainWindow.setFullScreen(false);
-    }
-    isVideoFullscreen = false;
-
-    if (!wasMaximizedBeforeFullscreen && mainWindow.isMaximized()) {
-      mainWindow.unmaximize();
-      setTimeout(() => {
-        if (mainWindow && !mainWindow.isDestroyed() && !isCompact && !isVideoFullscreen) {
-          mainWindow.setBounds(getSafeNormalBounds(), false);
-          broadcastWindowState();
+      if (leaveFullscreenFallbackTimer) clearTimeout(leaveFullscreenFallbackTimer);
+      leaveFullscreenFallbackTimer = setTimeout(() => {
+        if (pendingAfterLeaveFullscreen?.type === 'restorePreFullscreen') {
+          const action = pendingAfterLeaveFullscreen;
+          pendingAfterLeaveFullscreen = null;
+          finalizeLeaveFullscreen(action);
         }
-      }, 50);
+      }, 360);
     } else {
+      isVideoFullscreen = false;
+      wasMaximizedBeforeFullscreen = false;
       broadcastWindowState();
     }
-    wasMaximizedBeforeFullscreen = false;
   }
 }
 
 function toggleMaximizeWindow(): void {
   if (!mainWindow) return;
-  beginTransition(240);
+  beginTransition(320);
 
   if (isCompact) {
     exitCompactMode(true);
     return;
   }
 
-  if (mainWindow.isFullScreen()) {
-    mainWindow.setFullScreen(false);
-  }
-
-  if (isVideoFullscreen) {
+  if (mainWindow.isFullScreen() || isVideoFullscreen) {
     isVideoFullscreen = false;
     wasMaximizedBeforeFullscreen = false;
-    if (mainWindow.isMaximized()) {
-      mainWindow.unmaximize();
-      setTimeout(() => {
-        if (mainWindow && !mainWindow.isDestroyed() && !isCompact && !isVideoFullscreen) {
-          mainWindow.setBounds(getSafeNormalBounds(), false);
-          broadcastWindowState();
+    if (mainWindow.isFullScreen()) {
+      pendingAfterLeaveFullscreen = { type: 'restoreWindowed' };
+      mainWindow.setFullScreen(false);
+      if (leaveFullscreenFallbackTimer) clearTimeout(leaveFullscreenFallbackTimer);
+      leaveFullscreenFallbackTimer = setTimeout(() => {
+        if (pendingAfterLeaveFullscreen?.type === 'restoreWindowed') {
+          const action = pendingAfterLeaveFullscreen;
+          pendingAfterLeaveFullscreen = null;
+          finalizeLeaveFullscreen(action);
         }
-      }, 50);
+      }, 360);
     } else {
-      broadcastWindowState();
+      finalizeLeaveFullscreen({ type: 'restoreWindowed' });
     }
     return;
   }
@@ -212,7 +320,7 @@ function toggleMaximizeWindow(): void {
         mainWindow.setBounds(getSafeNormalBounds(), false);
         broadcastWindowState();
       }
-    }, 50);
+    }, 55);
   } else {
     mainWindow.maximize();
     broadcastWindowState();
@@ -244,6 +352,17 @@ function createMainWindow(): void {
     mainWindow?.show();
   });
 
+  mainWindow.on('enter-full-screen', () => {
+    isVideoFullscreen = true;
+    broadcastWindowState();
+  });
+
+  mainWindow.on('leave-full-screen', () => {
+    const action = pendingAfterLeaveFullscreen;
+    pendingAfterLeaveFullscreen = null;
+    finalizeLeaveFullscreen(action);
+  });
+
   mainWindow.on('maximize', () => {
     if (!isTransitioningWindow && isCompact) {
       exitCompactMode(true);
@@ -253,7 +372,7 @@ function createMainWindow(): void {
   });
 
   mainWindow.on('unmaximize', () => {
-    if (!isTransitioningWindow && isVideoFullscreen) {
+    if (!isTransitioningWindow && isVideoFullscreen && !mainWindow?.isFullScreen()) {
       isVideoFullscreen = false;
       wasMaximizedBeforeFullscreen = false;
     }
@@ -290,7 +409,15 @@ function createMainWindow(): void {
     recordNormalBounds();
   });
 
-  mainWindow.on('move', recordNormalBounds);
+  mainWindow.on('move', () => {
+    if (!mainWindow || mainWindow.isMinimized()) return;
+    if (!isTransitioningWindow && isCompact) {
+      const b = mainWindow.getBounds();
+      persistCompactPosition({ x: b.x, y: b.y }, false);
+      return;
+    }
+    recordNormalBounds();
+  });
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -305,18 +432,19 @@ function createMainWindow(): void {
 }
 
 app.whenReady().then(() => {
-  const store = new StoreService(app.getPath('userData'));
-  const scanner = new LibraryScanner(store.getCoverCacheDir());
+  storeService = new StoreService(app.getPath('userData'));
+  savedCompactPos = storeService.getSettings().lastCompactPosition ?? null;
+  const scanner = new LibraryScanner(storeService.getCoverCacheDir());
 
   setupMediaProtocol({
-    getAllowedRoots: () => store.getSettings().libraryRoots.map((r) => r.path),
+    getAllowedRoots: () => storeService!.getSettings().libraryRoots.map((r) => r.path),
     getTempAllowedPaths: () => tempAllowedPaths,
-    getCoverDir: () => store.getCoverCacheDir(),
+    getCoverDir: () => storeService!.getCoverCacheDir(),
   });
 
   registerIpcHandlers({
     getMainWindow: () => mainWindow,
-    store,
+    store: storeService,
     scanner,
     tempAllowedPaths,
     windowCallbacks: {

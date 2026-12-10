@@ -124,6 +124,7 @@ export const HomeView: React.FC = () => {
               <div className="video-grid">
                 {resumeItems.slice(0, 6).map((item) => {
                   const pos = playbackState.resumePositions[item.id] ?? 0;
+                  const cover = buildCoverUrl(item.coverHash);
                   return (
                     <div
                       key={item.id}
@@ -131,7 +132,11 @@ export const HomeView: React.FC = () => {
                       onClick={() => void playTracks([item], 0, true)}
                     >
                       <div className="media-card-art is-video">
-                        <Film size={28} style={{ color: 'var(--text-secondary)' }} />
+                        {cover ? (
+                          <img src={cover} alt={item.title} />
+                        ) : (
+                          <Film size={28} style={{ color: 'var(--text-secondary)' }} />
+                        )}
                         <div className="card-play-badge">
                           <Play size={16} fill="currentColor" style={{ marginLeft: 2 }} />
                         </div>
