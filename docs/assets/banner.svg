@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="LightPlayer Banner">
+  <defs>
+    <linearGradient id="bg-lp" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090D16"/>
+      <stop offset="50%" stop-color="#13192B"/>
+      <stop offset="100%" stop-color="#171429"/>
+    </linearGradient>
+    <radialGradient id="aurora-lp1" cx="76%" cy="38%" r="44%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aurora-lp2" cx="86%" cy="72%" r="36%">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="eq-bar" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#A78BFA"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="360" rx="20" fill="url(#bg-lp)"/>
+  <rect width="1280" height="360" rx="20" fill="url(#aurora-lp1)"/>
+  <rect width="1280" height="360" rx="20" fill="url(#aurora-lp2)"/>
+  <rect x="1.5" y="1.5" width="1277" height="357" rx="19" fill="none" stroke="#28324B" stroke-width="2"/>
+
+  <!-- Left Content -->
+  <g transform="translate(68, 56)">
+    <rect x="0" y="0" width="320" height="28" rx="14" fill="#172036" stroke="#3B82F6" stroke-opacity="0.5"/>
+    <circle cx="16" cy="14" r="4.5" fill="#60A5FA"/>
+    <text x="30" y="19" fill="#DBEAFE" font-family="'JetBrains Mono', Consolas, monospace" font-size="12" font-weight="600" letter-spacing="0.6">LIGHT SUITE · v1.0.0 · LIQUID GLASS</text>
+
+    <text x="0" y="92" fill="#F8FAFC" font-family="'Segoe UI', 'Microsoft YaHei UI', system-ui, sans-serif" font-size="58" font-weight="800" letter-spacing="-0.8">LightPlayer</text>
+    <text x="2" y="135" fill="#CBD5E1" font-family="'Segoe UI', 'Microsoft YaHei UI', sans-serif" font-size="20.5" font-weight="500">Win10 Groove 秩序感 × iOS Liquid Glass 液态玻璃音视频播放器</text>
+
+    <g transform="translate(0, 174)">
+      <rect x="0" y="0" width="150" height="34" rx="8" fill="#16213A" stroke="#3B82F6" stroke-opacity="0.5"/>
+      <text x="75" y="22" text-anchor="middle" fill="#93C5FD" font-family="'Microsoft YaHei UI', sans-serif" font-size="13" font-weight="600">本地目录直览 + 歌词</text>
+
+      <rect x="162" y="0" width="154" height="34" rx="8" fill="#1D1938" stroke="#8B5CF6" stroke-opacity="0.5"/>
+      <text x="239" y="22" text-anchor="middle" fill="#DDD6FE" font-family="'Microsoft YaHei UI', sans-serif" font-size="13" font-weight="600">视频双态 / 画中画 / 小窗</text>
+
+      <rect x="328" y="0" width="156" height="34" rx="8" fill="#16213A" stroke="#64748B" stroke-opacity="0.55"/>
+      <text x="406" y="22" text-anchor="middle" fill="#E2E8F0" font-family="'Microsoft YaHei UI', sans-serif" font-size="13" font-weight="600">5 段 EQ · 超级调色盘</text>
+    </g>
+  </g>
+
+  <!-- Right Glass Media Stage + Equalizer Card -->
+  <g transform="translate(766, 42)">
+    <rect x="0" y="0" width="448" height="276" rx="18" fill="#111829" fill-opacity="0.88" stroke="#334155" stroke-width="1.5"/>
+
+    <!-- Top Glass Bar -->
+    <rect x="20" y="18" width="128" height="22" rx="11" fill="#1E293B"/>
+    <text x="84" y="33" text-anchor="middle" fill="#93C5FD" font-family="'JetBrains Mono', Consolas, monospace" font-size="10.5" font-weight="700">NOW PLAYING · LRC</text>
+    <text x="424" y="33" text-anchor="end" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace" font-size="11">F11 FULLSCREEN · SMTC</text>
+
+    <!-- Stylized Vinyl / Headphones Mascot Disc -->
+    <g transform="translate(106, 134)">
+      <circle cx="0" cy="0" r="62" fill="#17233B" stroke="#3B82F6" stroke-width="2"/>
+      <!-- Headphones Arc -->
+      <path d="M -46,-6 A 46,46 0 0 1 46,-6" fill="none" stroke="#E2E8F0" stroke-width="6" stroke-linecap="round"/>
+      <rect x="-54" y="-12" width="14" height="32" rx="7" fill="#1E293B" stroke="#3B82F6" stroke-width="2"/>
+      <rect x="40" y="-12" width="14" height="32" rx="7" fill="#1E293B" stroke="#3B82F6" stroke-width="2"/>
+      <!-- Cute Raccoon Silhouette inside -->
+      <ellipse cx="0" cy="4" rx="28" ry="20" fill="#94A3B8"/>
+      <ellipse cx="-11" cy="4" rx="8" ry="6.5" fill="#0F172A"/>
+      <ellipse cx="11" cy="4" rx="8" ry="6.5" fill="#0F172A"/>
+      <circle cx="-10" cy="3" r="2.5" fill="#FFFFFF"/>
+      <circle cx="12" cy="3" r="2.5" fill="#FFFFFF"/>
+      <ellipse cx="0" cy="12" rx="3.5" ry="2" fill="#0F172A"/>
+    </g>
+
+    <!-- 5-Band EQ & 60Hz Lyrics Preview -->
+    <g transform="translate(198, 68)">
+      <rect x="0" y="0" width="226" height="12" rx="6" fill="#3B82F6" fill-opacity="0.35"/>
+      <rect x="0" y="24" width="174" height="10" rx="5" fill="#E2E8F0" fill-opacity="0.9"/>
+      <rect x="0" y="44" width="204" height="9" rx="4.5" fill="#64748B" fill-opacity="0.6"/>
+      <rect x="0" y="62" width="152" height="9" rx="4.5" fill="#475569" fill-opacity="0.5"/>
+
+      <!-- 5-Band EQ Bars -->
+      <g transform="translate(0, 94)">
+        <rect x="0" y="18" width="16" height="36" rx="4" fill="url(#eq-bar)"/>
+        <rect x="26" y="6" width="16" height="48" rx="4" fill="url(#eq-bar)"/>
+        <rect x="52" y="24" width="16" height="30" rx="4" fill="url(#eq-bar)"/>
+        <rect x="78" y="10" width="16" height="44" rx="4" fill="url(#eq-bar)"/>
+        <rect x="104" y="20" width="16" height="34" rx="4" fill="url(#eq-bar)"/>
+        <text x="136" y="34" fill="#A78BFA" font-family="'JetBrains Mono', Consolas, monospace" font-size="11" font-weight="600">5-Band EQ</text>
+        <text x="136" y="50" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace" font-size="10">240p · mp4/flac</text>
+      </g>
+    </g>
+
+    <!-- Scrubber Bar at Bottom -->
+    <rect x="24" y="232" width="400" height="6" rx="3" fill="#1E293B"/>
+    <rect x="24" y="232" width="246" height="6" rx="3" fill="#3B82F6"/>
+    <circle cx="270" cy="235" r="7" fill="#F8FAFC" stroke="#3B82F6" stroke-width="2"/>
+  </g>
+</svg>

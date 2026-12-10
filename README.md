@@ -1,15 +1,22 @@
 <div align="center">
 
-<img src="./assets/icon.png" alt="LightPlayer Icon" width="128" height="128" />
+<img src="./docs/assets/banner.svg" alt="LightPlayer Banner" width="100%" />
+
+<br/>
+
+<img src="./assets/icon.png" alt="LightPlayer Mascot Icon" width="112" height="112" />
 
 # LightPlayer
 
-**Windows 桌面端轻量级音视频一体化播放器**  
+**Windows 桌面端轻量级音视频一体化播放器（Light 系列家族成员）**  
 *Win10 Groove 清晰空间秩序 × iOS Liquid Glass 液态玻璃质感*
 
 ![Version](https://img.shields.io/badge/Version-v1.0.0-3b82f6?style=flat-square)
+![Light Suite](https://img.shields.io/badge/Light%20Suite-浏览器%20·%20看图%20·%20播放器-8b5cf6?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0ea5e9?style=flat-square)
-![Stack](https://img.shields.io/badge/Stack-Electron%20%2B%20React%20%2B%20TypeScript-8b5cf6?style=flat-square)
+![Stack](https://img.shields.io/badge/Stack-Electron%20%2B%20React%20%2B%20TypeScript-6366f1?style=flat-square)
+
+> **Light 系列桌面三件套**：[LightWindow（浏览器）](https://github.com/MaxFantastic/LightWindow) · [LightFrame（清览看图）](https://github.com/MaxFantastic/LightFrame) · **LightPlayer（音视频播放器）**
 
 </div>
 
@@ -85,10 +92,10 @@ Windows 11 自带媒体播放器在本地听歌与看视频时有不少令人难
 | `←` / `→` | 快退 / 快进 5 秒 |
 | `↑` / `↓` | 音量 ±5% |
 | `M` | 静音开关 |
-| `F` | 视频全屏 / 退出全屏 |
+| `F` / `F11` | 视频全屏 / 退出全屏 |
 | `L` | 切换歌词显示 |
 | `Ctrl + F` | 聚焦顶部全局搜索框 |
-| `Esc` | 关闭右键菜单 / 队列 / 退出全屏 |
+| `Esc` | 逐层收起菜单 / 队列 / 退出全屏 |
 
 ---
 
@@ -97,9 +104,9 @@ Windows 11 自带媒体播放器在本地听歌与看视频时有不少令人难
 ### 直接安装（Windows）
 在构建输出目录 `release/` 下运行 **Inno Setup 安装包**：
 ```text
-LightPlayer-Setup-1.0.0.exe
+LightPlayer-1.0.0-win-x64-Setup.exe
 ```
-安装向导支持一键创建桌面快捷方式，并可选注册常见音视频格式的 Windows「打开方式」关联。
+默认安装至 `%LOCALAPPDATA%\Programs\LightPlayer`，安装向导支持一键创建桌面快捷方式，并可选注册常见音视频格式的 Windows「打开方式」关联。
 
 ### 从源码运行与打包
 前置要求：Node.js 20/22 LTS（如需打安装包需本机安装 Inno Setup 6）。

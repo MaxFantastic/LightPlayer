@@ -1254,6 +1254,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           toggleMute();
           break;
         case 'KeyF':
+        case 'F11':
+          if (e.code === 'F11') e.preventDefault();
           if (currentTrack?.kind === 'video' && activeView === 'now-playing') {
             toggleFullscreen();
           }
@@ -1266,7 +1268,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           }
           break;
         case 'Escape':
-          if (isQueueOpen) setIsQueueOpen(false);
+          if (contextMenu) closeContextMenu();
+          else if (isQueueOpen) setIsQueueOpen(false);
           else if (isFullscreen) toggleFullscreen();
           break;
       }
@@ -1275,6 +1278,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     activeView,
+    closeContextMenu,
+    contextMenu,
     currentTrack?.kind,
     engine,
     isFullscreen,
