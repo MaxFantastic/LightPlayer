@@ -8,17 +8,24 @@
 
 # LightPlayer
 
-**Windows 桌面端轻量级音视频一体化播放器（Light 系列家族成员）**  
-*Win10 Groove 清晰空间秩序 × iOS Liquid Glass 液态玻璃质感*
+**Windows 桌面端轻量级音视频一体化播放器 · [Light Suite 家族三件套](https://github.com/MaxFantastic)**  
+*Win10 Groove 清晰空间秩序 × iOS Liquid Glass 液态玻璃质感 × 统一浣熊视觉标识*
 
 ![Version](https://img.shields.io/badge/Version-v1.0.0-3b82f6?style=flat-square)
-![Light Suite](https://img.shields.io/badge/Light%20Suite-浏览器%20·%20看图%20·%20播放器-8b5cf6?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0ea5e9?style=flat-square)
-![Stack](https://img.shields.io/badge/Stack-Electron%20%2B%20React%20%2B%20TypeScript-6366f1?style=flat-square)
-
-> **Light 系列桌面三件套**：[LightWindow（浏览器）](https://github.com/MaxFantastic/LightWindow) · [LightFrame（清览看图）](https://github.com/MaxFantastic/LightFrame) · **LightPlayer（音视频播放器）**
+![Stack](https://img.shields.io/badge/Stack-Electron%20%2B%20React%20%2B%20TypeScript-8b5cf6?style=flat-square)
+![Suite](https://img.shields.io/badge/Light%20Suite-LightWindow%20%7C%20LightFrame%20%7C%20LightPlayer-111827?style=flat-square)
 
 </div>
+
+---
+
+## 🦝 Light Suite 家族规范
+
+**LightPlayer** 与浏览器 [**LightWindow**](https://github.com/MaxFantastic/LightWindow)、看图器 [**LightFrame（清览）**](https://github.com/MaxFantastic/LightFrame) 共同构成 **Light Suite Windows 轻量日常三件套**，共享以下体验标准：
+- **统一视觉标识**：戴耳机的黑白极简扁平小浣熊 + 微蓝点缀，兼顾浅色与深色桌面环境；
+- **共享肌肉记忆**：全局 **`F11`** 沉浸全屏切换、**`Esc`** 逐层退出右键菜单 / 队列 / 全屏 / 迷你小窗 / 搜索或二级页，并支持跟随 Windows 深浅主题；
+- **统一安装交付**：Inno Setup 6 Modern 中文向导，默认安装至 `%LOCALAPPDATA%\Programs\LightPlayer`，产物遵循 `LightPlayer-<版本>-win-x64-Setup.exe` + `SHA256SUMS.txt` 规范。
 
 ---
 
@@ -92,21 +99,22 @@ Windows 11 自带媒体播放器在本地听歌与看视频时有不少令人难
 | `←` / `→` | 快退 / 快进 5 秒 |
 | `↑` / `↓` | 音量 ±5% |
 | `M` | 静音开关 |
-| `F` / `F11` | 视频全屏 / 退出全屏 |
+| `F` / `F11` | 视频全屏 / 全局沉浸全屏开关 |
 | `L` | 切换歌词显示 |
 | `Ctrl + F` | 聚焦顶部全局搜索框 |
-| `Esc` | 逐层收起菜单 / 队列 / 退出全屏 |
+| `Esc` | 逐层退回菜单 / 队列 / 全屏 / 迷你窗 / 搜索与次级页面 |
 
 ---
 
 ## 🚀 安装与本地开发
 
 ### 直接安装（Windows）
-在构建输出目录 `release/` 下运行 **Inno Setup 安装包**：
+在构建输出目录 `release/` 下运行 **Inno Setup 6 Modern 中文安装向导**，默认安装至 `%LOCALAPPDATA%\Programs\LightPlayer`（附带 `SHA256SUMS.txt` 校验文件）：
 ```text
 LightPlayer-1.0.0-win-x64-Setup.exe
+SHA256SUMS.txt
 ```
-默认安装至 `%LOCALAPPDATA%\Programs\LightPlayer`，安装向导支持一键创建桌面快捷方式，并可选注册常见音视频格式的 Windows「打开方式」关联。
+安装向导支持一键创建桌面快捷方式，并可选注册常见音视频格式的 Windows「打开方式」关联。
 
 ### 从源码运行与打包
 前置要求：Node.js 20/22 LTS（如需打安装包需本机安装 Inno Setup 6）。

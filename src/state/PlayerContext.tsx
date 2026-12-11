@@ -1161,14 +1161,6 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   }, [isFullscreen]);
 
-  // Auto-exit video fullscreen if user navigates away from video stage or switches to audio
-  useEffect(() => {
-    if (isFullscreen && (activeView !== 'now-playing' || currentTrack?.kind !== 'video')) {
-      setIsFullscreen(false);
-      void window.lightPlayer.windowControl({ type: 'setVideoFullscreen', enabled: false });
-    }
-  }, [isFullscreen, activeView, currentTrack?.kind]);
-
   const attachVideoHost = useCallback(
     (el: HTMLElement | null) => {
       engine.attachVideoHost(el);
@@ -1213,12 +1205,25 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [bindCustomLyrics, currentTrack?.kind, engine, playTracks],
   );
 
-  // Global keyboard shortcuts
+  // Global keyboard shortcuts (including Light Suite shared F11 / Esc muscle memory)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'F11') {
+        e.preventDefault();
+        toggleFullscreen();
+        return;
+      }
+
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
-        if (e.key === 'Escape') (e.target as HTMLElement).blur();
+        if (e.key === 'Escape') {
+          const inputEl = e.target as HTMLInputElement;
+          inputEl.blur();
+          if (activeView === 'search' && !inputEl.value.trim()) {
+            if (navHistory.length > 1) goBack();
+            else navigate('home');
+          }
+        }
         return;
       }
 
@@ -1254,8 +1259,6 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           toggleMute();
           break;
         case 'KeyF':
-        case 'F11':
-          if (e.code === 'F11') e.preventDefault();
           if (currentTrack?.kind === 'video' && activeView === 'now-playing') {
             toggleFullscreen();
           }
@@ -1268,9 +1271,22 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           }
           break;
         case 'Escape':
-          if (contextMenu) closeContextMenu();
-          else if (isQueueOpen) setIsQueueOpen(false);
-          else if (isFullscreen) toggleFullscreen();
+          if (contextMenu) {
+            closeContextMenu();
+          } else if (isQueueOpen) {
+            setIsQueueOpen(false);
+          } else if (isFullscreen) {
+            toggleFullscreen();
+          } else if (compactMode) {
+            void toggleCompactMode();
+          } else if (activeView === 'search') {
+            setSearchQuery('');
+            if (navHistory.length > 1) goBack();
+            else navigate('home');
+          } else if (activeView === 'settings' || activeView === 'now-playing') {
+            if (navHistory.length > 1) goBack();
+            else navigate('home');
+          }
           break;
       }
     };
@@ -1279,14 +1295,19 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [
     activeView,
     closeContextMenu,
+    compactMode,
     contextMenu,
     currentTrack?.kind,
     engine,
+    goBack,
     isFullscreen,
     isQueueOpen,
+    navHistory.length,
+    navigate,
     seek,
     setVolume,
     settings.showMiniLyricsInBar,
+    toggleCompactMode,
     toggleFullscreen,
     toggleMute,
     togglePlayPause,

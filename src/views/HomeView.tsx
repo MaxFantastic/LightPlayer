@@ -13,6 +13,7 @@ import {
   Shuffle,
   Sparkles,
 } from 'lucide-react';
+import mascotIcon from '../assets/lightplayer-mascot.png';
 import { usePlayer } from '../state/PlayerContext';
 import { MediaItem } from '../types';
 import { buildCoverUrl, formatDuration } from '../utils/format';
@@ -99,8 +100,11 @@ export const HomeView: React.FC = () => {
       <div className="home-hero">
         <div>
           <div className="home-brand-title">
-            <span className="home-brand-orb" />
+            <img src={mascotIcon} alt="LightPlayer" className="home-brand-mascot" />
             <span>LightPlayer</span>
+            <span className="glass-badge" style={{ fontSize: 11, fontWeight: 500, marginLeft: 4 }}>
+              Light Suite
+            </span>
           </div>
           <p className="page-subtitle" style={{ marginTop: 6 }}>
             {getGreeting()}

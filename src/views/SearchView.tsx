@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Film, Folder, Music, Play, Search } from 'lucide-react';
+import mascotIcon from '../assets/lightplayer-mascot.png';
 import { TrackListRow } from '../components/TrackListRow';
 import { usePlayer } from '../state/PlayerContext';
 import { buildCoverUrl, formatDuration } from '../utils/format';
@@ -77,7 +78,12 @@ export const SearchView: React.FC = () => {
         </div>
       ) : totalMatches === 0 ? (
         <div className="glass-card" style={{ padding: 36, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13.5 }}>
-          没有找到与 “{searchQuery.trim()}” 匹配的歌曲、视频或文件夹
+          <img
+            src={mascotIcon}
+            alt="LightPlayer"
+            style={{ width: 56, height: 56, objectFit: 'contain', opacity: 0.9, marginBottom: 10 }}
+          />
+          <div>没有找到与 “{searchQuery.trim()}” 匹配的歌曲、视频或文件夹</div>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
