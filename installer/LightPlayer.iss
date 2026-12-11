@@ -54,7 +54,7 @@ ClickFinish=单击“完成”退出安装向导。
 [CustomMessages]
 chinesesimp.AdditionalIcons=附加快捷方式:
 chinesesimp.CreateDesktopIcon=创建桌面快捷方式(&D)
-chinesesimp.AssociateTask=为常见音视频格式注册“使用 LightPlayer 打开”（MP3 / FLAC / WAV / M4A / MP4 / WebM）
+chinesesimp.AssociateTask=为常见音视频格式注册“使用 LightPlayer 打开”（MP3 / FLAC / WAV / M4A / MP4 / MKV / WebM）
 chinesesimp.FileIntegrationGroup=Windows 文件关联:
 chinesesimp.LaunchProgram=立即运行 {#MyAppDisplayName}
 
@@ -80,6 +80,7 @@ Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedType
 Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".m4a"; ValueData: ""; Tasks: associate
 Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".ogg"; ValueData: ""; Tasks: associate
 Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".mp4"; ValueData: ""; Tasks: associate
+Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".mkv"; ValueData: ""; Tasks: associate
 Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".webm"; ValueData: ""; Tasks: associate
 Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".mov"; ValueData: ""; Tasks: associate
 

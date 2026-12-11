@@ -26,6 +26,14 @@ export function buildMediaStreamUrl(filePath: string): string {
   return `lp-media://stream?path=${encodeURIComponent(filePath)}`;
 }
 
+export function buildTranscodeStreamUrl(
+  filePath: string,
+  startSec: number,
+  mode: 'remux-audio' | 'transcode',
+): string {
+  return `lp-media://transcode?path=${encodeURIComponent(filePath)}&start=${Math.max(0, startSec).toFixed(2)}&mode=${mode}&t=${Date.now()}`;
+}
+
 export function buildCoverUrl(coverHash?: string): string | null {
   if (!coverHash) return null;
   return `lp-media://cover/${encodeURIComponent(coverHash)}`;

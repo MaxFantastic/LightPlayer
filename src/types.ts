@@ -17,6 +17,8 @@ export type {
   LyricsSource,
   MediaItem,
   MediaKind,
+  MediaPlaybackStrategy,
+  MediaProbeResult,
   PlaybackPersistedState,
   Playlist,
   RepeatMode,

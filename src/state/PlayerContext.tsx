@@ -28,6 +28,7 @@ import {
   LibraryRoot,
   LyricsResult,
   MediaItem,
+  MediaPlaybackStrategy,
   NavView,
   PlaybackPersistedState,
   Playlist,
@@ -178,6 +179,38 @@ const DEFAULT_STATE_INIT: PlaybackPersistedState = {
 };
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
+
+async function loadItemIntoEngine(
+  engine: IPlaybackEngine,
+  item: MediaItem,
+  startAtSec: number,
+  onProbeDuration?: (durationSec: number) => void,
+): Promise<void> {
+  let transcodeMode: MediaPlaybackStrategy = 'direct';
+  let durationHintSec = item.durationSec ?? 0;
+  if (item.kind === 'video' && item.ext.toLowerCase() === '.mkv') {
+    try {
+      const probe = await window.lightPlayer.probeMedia(item.path);
+      transcodeMode = probe.strategy;
+      if (probe.durationSec > 0) {
+        durationHintSec = probe.durationSec;
+        onProbeDuration?.(probe.durationSec);
+      }
+    } catch {
+      transcodeMode = 'direct';
+    }
+  }
+
+  await engine.load({
+    url: buildMediaStreamUrl(item.path),
+    kind: item.kind,
+    fileExt: item.ext,
+    filePath: item.path,
+    startAtSec,
+    durationHintSec,
+    transcodeMode,
+  });
+}
 
 export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const engineRef = useRef<IPlaybackEngine | null>(null);
@@ -360,11 +393,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setCurrentIndex(0);
         const first = externalItems[0];
         if (first.kind === 'video') navigate('now-playing');
-        await engine.load({
-          url: buildMediaStreamUrl(first.path),
-          kind: first.kind,
-          fileExt: first.ext,
-        });
+        await loadItemIntoEngine(engine, first, 0, setDuration);
         try {
           await engine.play();
         } catch {
@@ -389,12 +418,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           setCurrentIndex(targetIdx);
           const resumeSec = bundle.playbackState.lastPositionSec ?? 0;
           setCurrentTime(resumeSec);
-          await engine.load({
-            url: buildMediaStreamUrl(target.path),
-            kind: target.kind,
-            fileExt: target.ext,
-            startAtSec: resumeSec > 2 ? resumeSec : 0,
-          });
+          await loadItemIntoEngine(engine, target, resumeSec > 2 ? resumeSec : 0, setDuration);
         }
       }
 
@@ -427,11 +451,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           setQueue(items);
           setCurrentIndex(0);
           if (items[0].kind === 'video') navigate('now-playing');
-          await engine.load({
-            url: buildMediaStreamUrl(items[0].path),
-            kind: items[0].kind,
-            fileExt: items[0].ext,
-          });
+          await loadItemIntoEngine(engine, items[0], 0, setDuration);
           try {
             await engine.play();
           } catch {
@@ -547,15 +567,36 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (!item) break;
 
         const streamUrl = buildMediaStreamUrl(item.path);
+        const isMkv = item.ext.toLowerCase() === '.mkv';
         let base64: string | null = null;
         let durationSec = item.durationSec ?? 0;
 
         if (!item.coverHash) {
-          const info = await extractFirstValidVideoFrame(streamUrl);
-          base64 = info.base64Jpeg;
-          if (info.durationSec > 0) durationSec = info.durationSec;
+          if (isMkv) {
+            const ffInfo = await window.lightPlayer.extractVideoCover(item.path);
+            base64 = ffInfo.base64Jpeg;
+            if (ffInfo.durationSec > 0) durationSec = ffInfo.durationSec;
+          }
+          if (!base64) {
+            const info = await extractFirstValidVideoFrame(streamUrl);
+            base64 = info.base64Jpeg;
+            if (info.durationSec > 0) durationSec = info.durationSec;
+          }
+          if (!base64 && !isMkv) {
+            const ffFallback = await window.lightPlayer.extractVideoCover(item.path);
+            base64 = ffFallback.base64Jpeg;
+            if (ffFallback.durationSec > 0 && durationSec <= 0) {
+              durationSec = ffFallback.durationSec;
+            }
+          }
         } else if (!item.durationSec || item.durationSec <= 0) {
-          durationSec = await probeVideoDurationOnly(streamUrl);
+          if (isMkv) {
+            const probe = await window.lightPlayer.probeMedia(item.path);
+            if (probe.durationSec > 0) durationSec = probe.durationSec;
+          }
+          if (durationSec <= 0) {
+            durationSec = await probeVideoDurationOnly(streamUrl);
+          }
         }
 
         if (!isMountedRef.current || (!base64 && durationSec <= 0)) continue;
@@ -620,12 +661,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const savedPos = playbackStateRef.current.resumePositions[item.id] ?? 0;
       const startAtSec = item.kind === 'video' && savedPos > 5 ? savedPos : 0;
 
-      await engine.load({
-        url: buildMediaStreamUrl(item.path),
-        kind: item.kind,
-        fileExt: item.ext,
-        startAtSec,
-      });
+      await loadItemIntoEngine(engine, item, startAtSec, setDuration);
       engine.setPlaybackRate(item.kind === 'video' ? playbackRate : 1);
       if (item.kind === 'audio' && playbackRate !== 1) {
         setPlaybackRate(1);

@@ -24,6 +24,7 @@ export const AUDIO_EXTENSIONS = new Set([
 
 export const VIDEO_EXTENSIONS = new Set([
   '.mp4',
+  '.mkv',
   '.webm',
   '.mov',
   '.m4v',

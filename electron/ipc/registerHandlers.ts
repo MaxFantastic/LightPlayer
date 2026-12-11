@@ -9,6 +9,11 @@ import {
   PlaybackPersistedState,
   Playlist,
 } from '../shared/types';
+import {
+  extractEmbeddedSubtitleVtt,
+  extractVideoThumbnailFfmpeg,
+  probeMedia,
+} from '../services/ffmpegService';
 import { LibraryScanner } from '../services/libraryScanner';
 import { resolveLyricsForTrack } from '../services/lyricsResolver';
 import { StoreService } from '../services/storeService';
@@ -84,7 +89,7 @@ export function registerIpcHandlers(params: {
       filters: [
         {
           name: '音视频文件',
-          extensions: ['mp3', 'flac', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'mp4', 'webm', 'mov', 'm4v'],
+          extensions: ['mp3', 'flac', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'mp4', 'mkv', 'webm', 'mov', 'm4v'],
         },
         { name: '所有文件', extensions: ['*'] },
       ],
@@ -245,6 +250,35 @@ export function registerIpcHandlers(params: {
     return items;
   });
 
+  ipcMain.handle('media:probe', async (_evt, filePath: string) => {
+    const resolved = path.resolve(filePath);
+    if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+      return {
+        durationSec: 0,
+        videoCodec: null,
+        audioCodec: null,
+        hasTextSubtitle: false,
+        strategy: 'direct',
+      };
+    }
+    const info = await probeMedia(resolved);
+    return {
+      durationSec: info.durationSec,
+      videoCodec: info.videoCodec,
+      audioCodec: info.audioCodec,
+      hasTextSubtitle: info.hasTextSubtitle,
+      strategy: info.strategy,
+    };
+  });
+
+  ipcMain.handle('media:extractCover', async (_evt, filePath: string) => {
+    const resolved = path.resolve(filePath);
+    if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+      return { base64Jpeg: null, durationSec: 0 };
+    }
+    return extractVideoThumbnailFfmpeg(resolved);
+  });
+
   // --- Lyrics & Subtitles ---
   ipcMain.handle('lyrics:resolve', async (_evt, trackId: string, trackPath: string) => {
     const state = store.getPlaybackState();
@@ -263,8 +297,15 @@ export function registerIpcHandlers(params: {
     return resolveLyricsForTrack({ trackId, trackPath, customBindingPath: resolvedLrc });
   });
 
-  ipcMain.handle('subtitle:autoFind', (_evt, videoPath: string) => {
-    return findSidecarSubtitle(path.resolve(videoPath));
+  ipcMain.handle('subtitle:autoFind', async (_evt, videoPath: string) => {
+    const resolved = path.resolve(videoPath);
+    const sidecar = findSidecarSubtitle(resolved);
+    if (sidecar) return sidecar;
+    const ext = path.extname(resolved).toLowerCase();
+    if (ext === '.mkv' || ext === '.mp4' || ext === '.m4v' || ext === '.mov') {
+      return extractEmbeddedSubtitleVtt(resolved);
+    }
+    return null;
   });
 
   ipcMain.handle('subtitle:loadFile', (_evt, subPath: string) => {

@@ -4,6 +4,7 @@ import { app, BrowserWindow, nativeTheme, Rectangle, screen } from 'electron';
 import { registerIpcHandlers } from './ipc/registerHandlers';
 import { registerMediaScheme, setupMediaProtocol } from './protocol/mediaProtocol';
 import { getMediaKind, LibraryScanner } from './services/libraryScanner';
+import { killAllFfmpegProcesses } from './services/ffmpegService';
 import { StoreService } from './services/storeService';
 import { MediaItem } from './shared/types';
 
@@ -495,6 +496,7 @@ function createMainWindow(): void {
   });
 
   mainWindow.on('closed', () => {
+    killAllFfmpegProcesses();
     mainWindow = null;
   });
 
@@ -583,6 +585,10 @@ app.whenReady().then(() => {
       createMainWindow();
     }
   });
+});
+
+app.on('before-quit', () => {
+  killAllFfmpegProcesses();
 });
 
 app.on('window-all-closed', () => {

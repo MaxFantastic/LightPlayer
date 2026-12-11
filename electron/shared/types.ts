@@ -78,6 +78,16 @@ export interface SubtitleResult {
   vttContent: string;
 }
 
+export type MediaPlaybackStrategy = 'direct' | 'remux-audio' | 'transcode';
+
+export interface MediaProbeResult {
+  durationSec: number;
+  videoCodec: string | null;
+  audioCodec: string | null;
+  hasTextSubtitle: boolean;
+  strategy: MediaPlaybackStrategy;
+}
+
 export interface Playlist {
   id: string;
   name: string;

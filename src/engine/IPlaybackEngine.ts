@@ -1,4 +1,4 @@
-import { MediaKind } from '../types';
+import { MediaKind, MediaPlaybackStrategy } from '../types';
 
 export interface PlaybackCapabilities {
   supportsSubtitles: boolean;
@@ -35,7 +35,10 @@ export interface IPlaybackEngine {
     url: string;
     kind: MediaKind;
     fileExt?: string;
+    filePath?: string;
     startAtSec?: number;
+    durationHintSec?: number;
+    transcodeMode?: MediaPlaybackStrategy;
   }): Promise<void>;
   play(): Promise<void>;
   pause(): Promise<void>;

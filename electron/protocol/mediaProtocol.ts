@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { protocol } from 'electron';
+import { createTranscodeStream } from '../services/ffmpegService';
 
 const MIME_MAP: Record<string, string> = {
   '.mp3': 'audio/mpeg',
@@ -13,6 +14,7 @@ const MIME_MAP: Record<string, string> = {
   '.opus': 'audio/opus',
   '.mp4': 'video/mp4',
   '.m4v': 'video/mp4',
+  '.mkv': 'video/x-matroska',
   '.webm': 'video/webm',
   '.mov': 'video/quicktime',
   '.jpg': 'image/jpeg',
@@ -108,6 +110,39 @@ export function setupMediaProtocol(params: {
             'Content-Length': String(stat.size),
             'Access-Control-Allow-Origin': '*',
             'Cache-Control': 'public, max-age=31536000, immutable',
+          },
+        });
+      }
+
+      if (url.hostname === 'transcode') {
+        const rawPath = url.searchParams.get('path');
+        if (!rawPath) {
+          return new Response('Missing path', { status: 400 });
+        }
+
+        const resolvedPath = path.resolve(rawPath);
+        if (!isPathAuthorized(resolvedPath, getAllowedRoots(), getTempAllowedPaths(), getCoverDir())) {
+          return new Response('Forbidden media path', { status: 403 });
+        }
+        if (!fs.existsSync(resolvedPath) || !fs.statSync(resolvedPath).isFile()) {
+          return new Response('Media file not found', { status: 404 });
+        }
+
+        const startSec = Math.max(0, Number(url.searchParams.get('start') ?? '0') || 0);
+        const mode = url.searchParams.get('mode') === 'remux-audio' ? 'remux-audio' : 'transcode';
+        const stream = createTranscodeStream({
+          filePath: resolvedPath,
+          startSec,
+          mode,
+          signal: request.signal,
+        });
+
+        return new Response(stream, {
+          status: 200,
+          headers: {
+            'Content-Type': 'video/mp4',
+            'Cache-Control': 'no-store',
+            'Access-Control-Allow-Origin': '*',
           },
         });
       }

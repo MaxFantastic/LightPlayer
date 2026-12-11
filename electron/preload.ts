@@ -7,6 +7,7 @@ import {
   LibrarySnapshot,
   LyricsResult,
   MediaItem,
+  MediaProbeResult,
   PlaybackPersistedState,
   Playlist,
   ScanProgress,
@@ -71,6 +72,12 @@ export const lightPlayerApi = {
     ipcRenderer.invoke('folder:listEntries', dirPath, flatten),
   inspectPaths: (paths: string[]): Promise<MediaItem[]> =>
     ipcRenderer.invoke('media:inspectPaths', paths),
+  probeMedia: (filePath: string): Promise<MediaProbeResult> =>
+    ipcRenderer.invoke('media:probe', filePath),
+  extractVideoCover: (
+    filePath: string,
+  ): Promise<{ base64Jpeg: string | null; durationSec: number }> =>
+    ipcRenderer.invoke('media:extractCover', filePath),
 
   resolveLyrics: (trackId: string, trackPath: string): Promise<LyricsResult> =>
     ipcRenderer.invoke('lyrics:resolve', trackId, trackPath),
