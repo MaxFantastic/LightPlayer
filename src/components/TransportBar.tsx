@@ -127,8 +127,17 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
         <div className="transport-left">
           <div
             className="transport-art"
+            role="button"
+            tabIndex={0}
             title="打开正在播放"
+            aria-label="打开正在播放"
             onClick={() => navigate('now-playing')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                navigate('now-playing');
+              }
+            }}
           >
             {coverUrl ? (
               <img src={coverUrl} alt={currentTrack?.title ?? ''} />
@@ -140,7 +149,19 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
           </div>
 
           <div className="transport-meta">
-            <div className="transport-title" onClick={() => navigate('now-playing')}>
+            <div
+              className="transport-title"
+              role="button"
+              tabIndex={0}
+              aria-label="打开正在播放"
+              onClick={() => navigate('now-playing')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  navigate('now-playing');
+                }
+              }}
+            >
               {currentTrack ? currentTrack.title : 'LightPlayer 准备就绪'}
             </div>
             <div className="transport-sub">
@@ -161,6 +182,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
             <button
               className={`icon-btn${isFav ? ' is-active' : ''}`}
               title={isFav ? '取消收藏' : '收藏'}
+              aria-label={isFav ? '取消收藏' : '收藏'}
               onClick={() => toggleFavorite(currentTrack.id)}
             >
               <Heart size={16} fill={isFav ? 'currentColor' : 'none'} />
@@ -171,13 +193,14 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
         {/* Center: Playback Controls + Seekbar */}
         <div className="transport-center">
           <div className="transport-buttons">
-            <button className="icon-btn" title="上一曲" onClick={() => void playPrev()}>
+            <button className="icon-btn" title="上一曲" aria-label="上一曲" onClick={() => void playPrev()}>
               <SkipBack size={17} />
             </button>
 
             <button
               className="play-main-btn"
               title={isPlaying ? '暂停 (Space)' : '播放 (Space)'}
+              aria-label={isPlaying ? '暂停 (Space)' : '播放 (Space)'}
               onClick={() => void togglePlayPause()}
             >
               {isPlaying ? (
@@ -187,7 +210,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
               )}
             </button>
 
-            <button className="icon-btn" title="下一曲" onClick={() => void playNext()}>
+            <button className="icon-btn" title="下一曲" aria-label="下一曲" onClick={() => void playNext()}>
               <SkipForward size={17} />
             </button>
           </div>
@@ -217,7 +240,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
                 step={0.1}
                 value={displayedTime}
                 style={{
-                  background: `linear-gradient(to right, var(--accent) ${progressPct}%, rgba(148, 163, 184, 0.28) ${progressPct}%)`,
+                  backgroundImage: `linear-gradient(to right, var(--accent) ${progressPct}%, rgba(148, 163, 184, 0.28) ${progressPct}%)`,
                 }}
                 onPointerDown={() => {
                   isScrubbingRef.current = true;
@@ -259,6 +282,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
               <button
                 className={`icon-btn${activeSubtitle && subtitleEnabled ? ' is-active' : ''}`}
                 title={activeSubtitle ? '切换字幕开关 (右键/点击选字幕)' : '加载外挂字幕 (.srt/.vtt)'}
+                aria-label={activeSubtitle ? '切换字幕开关 (右键/点击选字幕)' : '加载外挂字幕 (.srt/.vtt)'}
                 onClick={() => {
                   if (activeSubtitle) toggleSubtitleEnabled();
                   else void pickSubtitle();
@@ -274,6 +298,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
               <button
                 className="icon-btn"
                 title="置顶迷你小窗"
+                aria-label="置顶迷你小窗"
                 onClick={() => void toggleCompactMode()}
               >
                 <PictureInPicture2 size={16} />
@@ -282,6 +307,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
               <button
                 className={`icon-btn${isFullscreen ? ' is-active' : ''}`}
                 title={isFullscreen ? '退出全屏 (Esc/F)' : '全屏播放 (F)'}
+                aria-label={isFullscreen ? '退出全屏 (Esc/F)' : '全屏播放 (F)'}
                 onClick={toggleFullscreen}
               >
                 {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
@@ -292,6 +318,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
               <button
                 className={`icon-btn${playbackState.shuffle ? ' is-active' : ''}`}
                 title="随机播放"
+                aria-label="随机播放"
                 onClick={toggleShuffle}
               >
                 <Shuffle size={16} />
@@ -306,6 +333,13 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
                       ? '列表循环'
                       : '顺序播放'
                 }
+                aria-label={
+                  playbackState.repeatMode === 'one'
+                    ? '单曲循环'
+                    : playbackState.repeatMode === 'all'
+                      ? '列表循环'
+                      : '顺序播放'
+                }
                 onClick={cycleRepeatMode}
               >
                 {playbackState.repeatMode === 'one' ? <Repeat1 size={16} /> : <Repeat size={16} />}
@@ -314,6 +348,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
               <button
                 className={`icon-btn${activeView === 'now-playing' && showLyricsInStage ? ' is-active' : ''}`}
                 title="查看沉浸歌词"
+                aria-label="查看沉浸歌词"
                 onClick={() => {
                   if (activeView !== 'now-playing') {
                     setShowLyricsInStage(true);
@@ -332,6 +367,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
             <button
               className="icon-btn"
               title={playbackState.lastMuted ? '取消静音 (M)' : '静音 (M)'}
+              aria-label={playbackState.lastMuted ? '取消静音 (M)' : '静音 (M)'}
               onClick={toggleMute}
             >
               {playbackState.lastMuted || playbackState.lastVolume === 0 ? (
@@ -348,7 +384,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
               step={0.01}
               value={volumeVal}
               style={{
-                background: `linear-gradient(to right, var(--accent) ${volumePct}%, rgba(148, 163, 184, 0.28) ${volumePct}%)`,
+                backgroundImage: `linear-gradient(to right, var(--accent) ${volumePct}%, rgba(148, 163, 184, 0.28) ${volumePct}%)`,
               }}
               onChange={(e) => setVolume(Number(e.target.value))}
               aria-label="音量"
@@ -358,6 +394,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
           <button
             className={`icon-btn${eqOpen || isEqActive ? ' is-active' : ''}`}
             title="音频均衡器 (EQ)"
+            aria-label="音频均衡器 (EQ)"
             onClick={() => setEqOpen((o) => !o)}
           >
             <SlidersHorizontal size={16} />
@@ -366,6 +403,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({ overlay, autoHidden 
           <button
             className={`icon-btn${isQueueOpen ? ' is-active' : ''}`}
             title="播放队列"
+            aria-label="播放队列"
             onClick={() => setIsQueueOpen(!isQueueOpen)}
           >
             <ListOrdered size={17} />

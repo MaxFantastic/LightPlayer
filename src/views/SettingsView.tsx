@@ -77,7 +77,7 @@ export const SettingsView: React.FC = () => {
                   onClick={() => void updateSettings({ backgroundMode: mode.id })}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 13.5 }}>
-                    <span style={{ color: active ? 'var(--accent)' : 'var(--text-secondary)' }}>
+                    <span style={{ color: active ? 'var(--accent-text)' : 'var(--text-secondary)' }}>
                       {mode.icon}
                     </span>
                     <span>{mode.title}</span>

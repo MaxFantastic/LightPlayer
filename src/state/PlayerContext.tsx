@@ -15,7 +15,13 @@ import {
 } from '../engine/colorExtractor';
 import { findActiveLyricIndex, LyricLine, parseLrc } from '../engine/lrcParser';
 import { extractFirstValidVideoFrame, probeVideoDurationOnly } from '../engine/videoThumbnailer';
-import { getRelativeLuminance, hexToRgbTuple } from '../utils/colorMath';
+import {
+  deriveAccessibleAccent,
+  estimateCanvasLuminance,
+  getRelativeLuminance,
+  hexToRgbTuple,
+  parseRgbTuple,
+} from '../utils/colorMath';
 import {
   AppSettings,
   CacheStats,
@@ -33,6 +39,7 @@ import { buildCoverUrl, buildMediaStreamUrl } from '../utils/format';
 
 interface PlayerContextValue {
   // Navigation & Search
+  resolvedTheme: 'dark' | 'light';
   activeView: NavView;
   navigate: (view: NavView) => void;
   goBack: () => void;
@@ -180,6 +187,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const engine = engineRef.current;
 
   const [navHistory, setNavHistory] = useState<NavView[]>(['home']);
+  const [resolvedTheme, setResolvedTheme] = useState<'dark' | 'light'>('dark');
+  const resolvedThemeRef = useRef<'dark' | 'light'>('dark');
   const activeView = navHistory[navHistory.length - 1];
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFolderPath, setActiveFolderPath] = useState<string | null>(null);
@@ -242,6 +251,19 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setNavHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev));
   }, []);
 
+  const applyAccentCssVars = useCallback(
+    (rootEl: HTMLElement, rgbTuple: string, theme: 'dark' | 'light') => {
+      const rgb = parseRgbTuple(rgbTuple);
+      const normalizedTuple = `${rgb.r}, ${rgb.g}, ${rgb.b}`;
+      const accessible = deriveAccessibleAccent(rgb, theme);
+      rootEl.style.setProperty('--accent-rgb', normalizedTuple);
+      rootEl.style.setProperty('--accent-fill-rgb', accessible.fillRgbTuple);
+      rootEl.style.setProperty('--accent-on-fill', accessible.onFill);
+      rootEl.style.setProperty('--accent-text', accessible.textHex);
+    },
+    [],
+  );
+
   // Apply theme, glass, and 3-mode background attributes + accent colors to <html>
   useEffect(() => {
     const applyTheme = () => {
@@ -252,7 +274,13 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const dim = cp.imageDim ?? 42;
           resolved = getRelativeLuminance(cp.baseHex) > 0.56 && dim < 45 ? 'light' : 'dark';
         } else {
-          resolved = getRelativeLuminance(cp.baseHex) > 0.54 ? 'light' : 'dark';
+          const canvasLum = estimateCanvasLuminance(
+            cp.baseHex,
+            cp.secondaryHex,
+            cp.blendStyle,
+            cp.intensity,
+          );
+          resolved = canvasLum > 0.54 ? 'light' : 'dark';
         }
       } else {
         resolved =
@@ -263,19 +291,22 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             : settings.theme;
       }
 
+      resolvedThemeRef.current = resolved;
+      setResolvedTheme(resolved);
+
       const rootEl = document.documentElement;
       rootEl.setAttribute('data-theme', resolved);
       rootEl.setAttribute('data-glass', settings.glassMode);
       rootEl.setAttribute('data-bg-mode', settings.backgroundMode);
 
       if (settings.backgroundMode === 'solid') {
-        rootEl.style.setProperty('--accent-rgb', hexToRgbTuple(settings.solidAccentHex));
+        applyAccentCssVars(rootEl, hexToRgbTuple(settings.solidAccentHex), resolved);
       } else if (settings.backgroundMode === 'custom-palette') {
-        rootEl.style.setProperty('--accent-rgb', hexToRgbTuple(settings.customPalette.accentHex));
+        applyAccentCssVars(rootEl, hexToRgbTuple(settings.customPalette.accentHex), resolved);
       } else if (settings.geminiColorSource === 'cover') {
-        rootEl.style.setProperty('--accent-rgb', coverPaletteRef.current.primary);
+        applyAccentCssVars(rootEl, coverPaletteRef.current.primary, resolved);
       } else {
-        rootEl.style.setProperty('--accent-rgb', '66, 133, 244');
+        applyAccentCssVars(rootEl, '66, 133, 244', resolved);
       }
     };
     applyTheme();
@@ -289,6 +320,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     settings.solidAccentHex,
     settings.geminiColorSource,
     settings.customPalette,
+    applyAccentCssVars,
   ]);
 
   // Initial hydrate from Electron main store + library
@@ -427,7 +459,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       document.documentElement.style.setProperty('--ambient-2', DEFAULT_AMBIENT_PALETTE.secondary);
       document.documentElement.style.setProperty('--ambient-3', DEFAULT_AMBIENT_PALETTE.tertiary);
       if (settings.backgroundMode === 'gemini-mesh' && settings.geminiColorSource === 'cover') {
-        document.documentElement.style.setProperty('--accent-rgb', DEFAULT_AMBIENT_PALETTE.primary);
+        applyAccentCssVars(document.documentElement, DEFAULT_AMBIENT_PALETTE.primary, resolvedThemeRef.current);
       }
       return;
     }
@@ -439,13 +471,13 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       document.documentElement.style.setProperty('--ambient-2', palette.secondary);
       document.documentElement.style.setProperty('--ambient-3', palette.tertiary);
       if (settings.backgroundMode === 'gemini-mesh' && settings.geminiColorSource === 'cover') {
-        document.documentElement.style.setProperty('--accent-rgb', palette.primary);
+        applyAccentCssVars(document.documentElement, palette.primary, resolvedThemeRef.current);
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [currentTrack?.coverHash, settings.backgroundMode, settings.geminiColorSource]);
+  }, [currentTrack?.coverHash, settings.backgroundMode, settings.geminiColorSource, applyAccentCssVars]);
 
   // Track real listening / watching seconds while playing
   useEffect(() => {
@@ -1315,6 +1347,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   ]);
 
   const value: PlayerContextValue = {
+    resolvedTheme,
     activeView,
     navigate,
     goBack,

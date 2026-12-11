@@ -43,6 +43,7 @@ export const CompactOverlayView: React.FC = () => {
             className="icon-btn"
             style={{ width: 24, height: 24 }}
             title="展开完整窗口"
+            aria-label="展开完整窗口"
             onClick={() => void toggleCompactMode()}
           >
             <Maximize2 size={13} />
@@ -51,6 +52,7 @@ export const CompactOverlayView: React.FC = () => {
             className="icon-btn"
             style={{ width: 24, height: 24 }}
             title="关闭"
+            aria-label="关闭"
             onClick={() => void window.lightPlayer.windowControl({ type: 'close' })}
           >
             <X size={13} />
@@ -65,6 +67,8 @@ export const CompactOverlayView: React.FC = () => {
             <button
               className="icon-btn"
               style={{ color: '#fff', width: 28, height: 28 }}
+              title={isPlaying ? '暂停' : '播放'}
+              aria-label={isPlaying ? '暂停' : '播放'}
               onClick={() => void togglePlayPause()}
             >
               {isPlaying ? <Pause size={14} /> : <Play size={14} />}
@@ -74,6 +78,7 @@ export const CompactOverlayView: React.FC = () => {
               className="icon-btn"
               style={{ color: '#fff', width: 28, height: 28 }}
               title="展开完整窗口"
+              aria-label="展开完整窗口"
               onClick={() => void toggleCompactMode()}
             >
               <Maximize2 size={13} />
@@ -99,6 +104,7 @@ export const CompactOverlayView: React.FC = () => {
                 className="icon-btn"
                 style={{ width: 28, height: 28 }}
                 title="上一首"
+                aria-label="上一首"
                 onClick={() => void playPrev()}
               >
                 <SkipBack size={14} />
@@ -107,6 +113,7 @@ export const CompactOverlayView: React.FC = () => {
                 className="play-main-btn"
                 style={{ width: 32, height: 32 }}
                 title={isPlaying ? '暂停' : '播放'}
+                aria-label={isPlaying ? '暂停' : '播放'}
                 onClick={() => void togglePlayPause()}
               >
                 {isPlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" style={{ marginLeft: 1 }} />}
@@ -115,6 +122,7 @@ export const CompactOverlayView: React.FC = () => {
                 className="icon-btn"
                 style={{ width: 28, height: 28 }}
                 title="下一首"
+                aria-label="下一首"
                 onClick={() => void playNext()}
               >
                 <SkipForward size={14} />

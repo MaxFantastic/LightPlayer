@@ -29,11 +29,11 @@ export const QueueDrawer: React.FC = () => {
 
         <div style={{ display: 'flex', gap: 4 }}>
           {queue.length > 0 && (
-            <button className="icon-btn" title="清空队列" onClick={clearQueue}>
+            <button className="icon-btn" title="清空队列" aria-label="清空队列" onClick={clearQueue}>
               <Trash2 size={15} />
             </button>
           )}
-          <button className="icon-btn" title="关闭" onClick={() => setIsQueueOpen(false)}>
+          <button className="icon-btn" title="关闭" aria-label="关闭" onClick={() => setIsQueueOpen(false)}>
             <X size={16} />
           </button>
         </div>
@@ -51,7 +51,9 @@ export const QueueDrawer: React.FC = () => {
             return (
               <div
                 key={`${item.id}-${idx}`}
-                className={`glass-card${active ? '' : ''}`}
+                className="glass-card queue-item"
+                role="button"
+                tabIndex={0}
                 style={{
                   padding: '8px 10px',
                   display: 'flex',
@@ -62,6 +64,12 @@ export const QueueDrawer: React.FC = () => {
                   borderColor: active ? 'rgba(var(--accent-rgb), 0.45)' : 'transparent',
                 }}
                 onClick={() => void playTracks(queue, idx, false)}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    void playTracks(queue, idx, false);
+                  }
+                }}
               >
                 <div className="track-thumb" style={{ width: 34, height: 34, flexShrink: 0 }}>
                   {cover ? (
@@ -90,6 +98,7 @@ export const QueueDrawer: React.FC = () => {
                     className="icon-btn"
                     style={{ width: 26, height: 26 }}
                     title="上移"
+                    aria-label="上移"
                     onClick={() => moveQueueItem(idx, idx - 1)}
                   >
                     <ArrowUp size={13} />
@@ -98,6 +107,7 @@ export const QueueDrawer: React.FC = () => {
                     className="icon-btn"
                     style={{ width: 26, height: 26 }}
                     title="下移"
+                    aria-label="下移"
                     onClick={() => moveQueueItem(idx, idx + 1)}
                   >
                     <ArrowDown size={13} />
@@ -106,6 +116,7 @@ export const QueueDrawer: React.FC = () => {
                     className="icon-btn"
                     style={{ width: 26, height: 26 }}
                     title="移除"
+                    aria-label="移除"
                     onClick={() => removeFromQueue(idx)}
                   >
                     <X size={13} />

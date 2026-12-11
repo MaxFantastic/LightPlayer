@@ -22,6 +22,7 @@ interface TitleBarProps {
 
 export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
   const {
+    resolvedTheme,
     activeView,
     navigate,
     canGoBack,
@@ -37,7 +38,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
   } = usePlayer();
 
   const toggleThemeQuick = () => {
-    const next = settings.theme === 'light' ? 'dark' : 'light';
+    const next = resolvedTheme === 'light' ? 'dark' : 'light';
     void updateSettings({ theme: next });
   };
 
@@ -60,6 +61,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
           <button
             className="icon-btn"
             title={settings.sidebarCollapsed ? '展开导航栏' : '收起导航栏'}
+            aria-label={settings.sidebarCollapsed ? '展开导航栏' : '收起导航栏'}
             onClick={() => void updateSettings({ sidebarCollapsed: !settings.sidebarCollapsed })}
           >
             <Menu size={17} />
@@ -69,6 +71,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
         <button
           className={`titlebar-home-btn${activeView === 'home' ? ' is-active' : ''}`}
           title="主页"
+          aria-label="主页"
           onClick={() => navigate('home')}
         >
           <Home size={15} />
@@ -76,7 +79,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
         </button>
 
         {canGoBack && (
-          <button className="icon-btn" title="返回上一页" onClick={goBack}>
+          <button className="icon-btn" title="返回上一页" aria-label="返回上一页" onClick={goBack}>
             <ArrowLeft size={16} />
           </button>
         )}
@@ -103,6 +106,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
               <button
                 className="top-search-clear"
                 title="清空搜索"
+                aria-label="清空搜索"
                 onClick={() => {
                   setSearchQuery('');
                   if (activeView === 'search') {
@@ -123,6 +127,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
           <button
             className={`icon-btn${activeView === 'settings' ? ' is-active' : ''}`}
             title="主题背景与超级调色盘"
+            aria-label="主题背景与超级调色盘"
             onClick={() => navigate('settings')}
           >
             <Palette size={16} />
@@ -132,6 +137,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
         <button
           className="icon-btn"
           title="置顶迷你小窗 (Compact Overlay)"
+          aria-label="置顶迷你小窗 (Compact Overlay)"
           onClick={() => void toggleCompactMode()}
         >
           <PictureInPicture2 size={16} />
@@ -140,16 +146,18 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
         {settings.backgroundMode !== 'custom-palette' && (
           <button
             className="icon-btn"
-            title={settings.theme === 'light' ? '切换到深色模式' : '切换到浅色模式'}
+            title={resolvedTheme === 'light' ? '切换到深色模式' : '切换到浅色模式'}
+            aria-label={resolvedTheme === 'light' ? '切换到深色模式' : '切换到浅色模式'}
             onClick={toggleThemeQuick}
           >
-            {settings.theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+            {resolvedTheme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
           </button>
         )}
 
         <button
           className="win-ctrl-btn"
           title="最小化"
+          aria-label="最小化"
           onClick={() => void window.lightPlayer.windowControl({ type: 'minimize' })}
         >
           <Minus size={15} />
@@ -158,6 +166,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
         <button
           className="win-ctrl-btn"
           title={isMaximized || isFullscreen ? '还原窗口' : '最大化'}
+          aria-label={isMaximized || isFullscreen ? '还原窗口' : '最大化'}
           onClick={() => void window.lightPlayer.windowControl({ type: 'maximizeToggle' })}
         >
           {isMaximized || isFullscreen ? <Minimize2 size={14} /> : <Square size={13} />}
@@ -166,6 +175,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({ overlay, autoHidden }) => {
         <button
           className="win-ctrl-btn is-close"
           title="关闭"
+          aria-label="关闭"
           onClick={() => void window.lightPlayer.windowControl({ type: 'close' })}
         >
           <X size={15} />

@@ -91,25 +91,28 @@
 }
 
 .glass-button:focus-visible,
-.icon-btn:focus-visible {
-  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.75);
+.icon-btn:focus-visible,
+.segment-btn:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.28);
 }
 
 .glass-button-primary {
   background: linear-gradient(
     180deg,
-    rgba(var(--accent-rgb), 0.92),
-    rgba(var(--accent-rgb), 0.78)
+    rgba(var(--accent-fill-rgb), 0.96),
+    rgba(var(--accent-fill-rgb), 0.84)
   );
   border-color: rgba(255, 255, 255, 0.28);
-  color: #ffffff;
+  color: var(--accent-on-fill);
 }
 
 .glass-button-primary:hover:not(:disabled) {
   background: linear-gradient(
     180deg,
-    rgba(var(--accent-rgb), 1),
-    rgba(var(--accent-rgb), 0.85)
+    rgba(var(--accent-fill-rgb), 1),
+    rgba(var(--accent-fill-rgb), 0.9)
   );
 }
 
@@ -144,7 +147,7 @@
 }
 
 .icon-btn.is-active {
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--accent-soft);
   border-color: rgba(var(--accent-rgb), 0.3);
 }

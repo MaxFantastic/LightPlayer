@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, Rectangle, screen } from 'electron';
+import { app, BrowserWindow, nativeTheme, Rectangle, screen } from 'electron';
 import { registerIpcHandlers } from './ipc/registerHandlers';
 import { registerMediaScheme, setupMediaProtocol } from './protocol/mediaProtocol';
 import { getMediaKind, LibraryScanner } from './services/libraryScanner';
@@ -367,6 +367,39 @@ function toggleMaximizeWindow(): void {
   }
 }
 
+function hexBrightness(hex: string): number {
+  const clean = hex.trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return 0;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+function resolveStartupBackgroundColor(): string {
+  const settings = storeService?.getSettings();
+  if (!settings) {
+    return nativeTheme.shouldUseDarkColors ? '#090b10' : '#eef1f7';
+  }
+  if (settings.backgroundMode === 'custom-palette') {
+    const cp = settings.customPalette;
+    if (cp.blendStyle === 'image' && cp.backgroundImageHash) {
+      const dim = cp.imageDim ?? 42;
+      return hexBrightness(cp.baseHex) > 0.56 && dim < 45 ? '#eef1f7' : '#090b10';
+    }
+    const baseL = hexBrightness(cp.baseHex);
+    const weight =
+      cp.blendStyle === 'mesh' || cp.blendStyle === 'gradient'
+        ? Math.max(0, Math.min(0.45, (Math.max(0, Math.min(100, cp.intensity)) / 100) * 0.35))
+        : 0;
+    const lum = baseL * (1 - weight) + hexBrightness(cp.secondaryHex) * weight;
+    return lum > 0.54 ? '#eef1f7' : '#090b10';
+  }
+  const isLight =
+    settings.theme === 'system' ? !nativeTheme.shouldUseDarkColors : settings.theme === 'light';
+  return isLight ? '#eef1f7' : '#090b10';
+}
+
 function createMainWindow(): void {
   const iconPath = resolveAppIconPath();
   mainWindow = new BrowserWindow({
@@ -377,7 +410,7 @@ function createMainWindow(): void {
     frame: false,
     title: 'LightPlayer',
     icon: iconPath,
-    backgroundColor: '#090b10',
+    backgroundColor: resolveStartupBackgroundColor(),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

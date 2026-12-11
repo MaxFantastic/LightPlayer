@@ -44,6 +44,7 @@ export const EqPopover: React.FC<EqPopoverProps> = ({ open, onClose }) => {
           className="icon-btn"
           style={{ width: 26, height: 26 }}
           title="重置为原声"
+          aria-label="重置为原声"
           onClick={() => setEqPreset('flat', [0, 0, 0, 0, 0])}
         >
           <RotateCcw size={13} />
@@ -60,7 +61,7 @@ export const EqPopover: React.FC<EqPopoverProps> = ({ open, onClose }) => {
               padding: '0 9px',
               fontSize: 11.5,
               background: settings.eqPreset === p.id ? 'var(--accent-soft)' : 'var(--glass-surface)',
-              color: settings.eqPreset === p.id ? 'var(--accent)' : 'var(--text-secondary)',
+              color: settings.eqPreset === p.id ? 'var(--accent-text)' : 'var(--text-secondary)',
             }}
             onClick={() => setEqPreset(p.id, p.bands)}
           >

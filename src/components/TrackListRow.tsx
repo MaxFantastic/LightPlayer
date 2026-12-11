@@ -26,8 +26,16 @@ export const TrackListRow: React.FC<TrackListRowProps> = ({
   return (
     <div
       className={`track-row${isPlayingThis ? ' is-playing' : ''}`}
+      role="button"
+      tabIndex={0}
       onDoubleClick={onPlay}
       onClick={onPlay}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          onPlay();
+        }
+      }}
       onContextMenu={(e) => openContextMenu(e, item)}
     >
       <div className="track-index">{index + 1}</div>
@@ -61,13 +69,14 @@ export const TrackListRow: React.FC<TrackListRowProps> = ({
       </div>
 
       <div className="track-actions" onClick={(e) => e.stopPropagation()}>
-        <button className="icon-btn" style={{ width: 28, height: 28 }} title="播放" onClick={onPlay}>
+        <button className="icon-btn" style={{ width: 28, height: 28 }} title="播放" aria-label="播放" onClick={onPlay}>
           <Play size={14} />
         </button>
         <button
           className="icon-btn"
           style={{ width: 28, height: 28 }}
           title="加入队列"
+          aria-label="加入队列"
           onClick={() => enqueueTracks([item])}
         >
           <ListPlus size={14} />
@@ -76,6 +85,7 @@ export const TrackListRow: React.FC<TrackListRowProps> = ({
           className={`icon-btn${isFav ? ' is-active' : ''}`}
           style={{ width: 28, height: 28 }}
           title={isFav ? '取消收藏' : '收藏'}
+          aria-label={isFav ? '取消收藏' : '收藏'}
           onClick={() => toggleFavorite(item.id)}
         >
           <Heart size={14} fill={isFav ? 'currentColor' : 'none'} />
@@ -84,6 +94,7 @@ export const TrackListRow: React.FC<TrackListRowProps> = ({
           className="icon-btn"
           style={{ width: 28, height: 28 }}
           title="在资源管理器中显示"
+          aria-label="在资源管理器中显示"
           onClick={() => void window.lightPlayer.revealInExplorer(item.path)}
         >
           <FolderOpen size={14} />

@@ -98,3 +98,177 @@ export function getRelativeLuminance(hex: string): number {
   const { r, g, b } = hexToRgb(hex);
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 }
+
+export function parseRgbTuple(
+  tuple: string,
+  fallback: RgbColor = { r: 66, g: 133, b: 244 },
+): RgbColor {
+  const parts = tuple
+    .split(',')
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isFinite(n));
+  if (parts.length >= 3) {
+    return {
+      r: Math.max(0, Math.min(255, Math.round(parts[0]))),
+      g: Math.max(0, Math.min(255, Math.round(parts[1]))),
+      b: Math.max(0, Math.min(255, Math.round(parts[2]))),
+    };
+  }
+  return fallback;
+}
+
+function linearizeChannel(c: number): number {
+  const v = Math.max(0, Math.min(255, c)) / 255;
+  return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+}
+
+/** Standard WCAG 2.1 relative luminance (0..1). */
+export function getWcagLuminance(rgb: RgbColor): number {
+  return (
+    0.2126 * linearizeChannel(rgb.r) +
+    0.7152 * linearizeChannel(rgb.g) +
+    0.0722 * linearizeChannel(rgb.b)
+  );
+}
+
+/** Standard WCAG 2.1 contrast ratio (1..21). */
+export function getContrastRatio(a: RgbColor, b: RgbColor): number {
+  const la = getWcagLuminance(a);
+  const lb = getWcagLuminance(b);
+  const hi = Math.max(la, lb);
+  const lo = Math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const WHITE_RGB: RgbColor = { r: 255, g: 255, b: 255 };
+const INK_DARK_RGB: RgbColor = { r: 15, g: 23, b: 42 };
+const LIGHT_SURFACE_REF: RgbColor = { r: 247, g: 249, b: 252 };
+const DARK_SURFACE_REF: RgbColor = { r: 24, g: 27, b: 36 };
+
+/**
+ * Derives WCAG AA accessible accent tokens from any user/album accent RGB:
+ * - fillRgbTuple + onFill (#ffffff or #0f172a) for primary pill/buttons (>= 4.5:1)
+ * - textHex for accent-colored labels/badges on the active theme surface (>= 4.5:1)
+ */
+export function deriveAccessibleAccent(
+  accentRgb: RgbColor,
+  theme: 'dark' | 'light',
+): {
+  fillRgbTuple: string;
+  onFill: '#ffffff' | '#0f172a';
+  textHex: string;
+} {
+  const baseHex = rgbToHex(accentRgb.r, accentRgb.g, accentRgb.b);
+  const baseTuple = `${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}`;
+  const whiteContrast = getContrastRatio(WHITE_RGB, accentRgb);
+  const darkInkContrast = getContrastRatio(INK_DARK_RGB, accentRgb);
+
+  let fillRgbTuple = baseTuple;
+  let onFill: '#ffffff' | '#0f172a' = '#ffffff';
+
+  if (whiteContrast >= 4.5) {
+    fillRgbTuple = baseTuple;
+    onFill = '#ffffff';
+  } else if (darkInkContrast >= 5.2) {
+    fillRgbTuple = baseTuple;
+    onFill = '#0f172a';
+  } else {
+    const hsv = hexToHsv(baseHex);
+    let found = false;
+    for (let step = 1; step <= 24; step++) {
+      const candV = Math.max(0.18, hsv.v * (1 - step * 0.025));
+      const candHex = hsvToHex(hsv.h, hsv.s, candV);
+      const candRgb = hexToRgb(candHex);
+      if (getContrastRatio(WHITE_RGB, candRgb) >= 4.55) {
+        fillRgbTuple = `${candRgb.r}, ${candRgb.g}, ${candRgb.b}`;
+        onFill = '#ffffff';
+        found = true;
+        break;
+      }
+      if (candV <= hsv.v * 0.65) break;
+    }
+    if (!found) {
+      if (darkInkContrast >= whiteContrast) {
+        onFill = '#0f172a';
+      } else {
+        // Darken further if needed so white ink stays AA
+        for (let candV = hsv.v * 0.65; candV >= 0.12; candV -= 0.03) {
+          const candRgb = hexToRgb(hsvToHex(hsv.h, hsv.s, candV));
+          if (getContrastRatio(WHITE_RGB, candRgb) >= 4.55) {
+            fillRgbTuple = `${candRgb.r}, ${candRgb.g}, ${candRgb.b}`;
+            onFill = '#ffffff';
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          onFill = whiteContrast >= darkInkContrast ? '#ffffff' : '#0f172a';
+        }
+      }
+    }
+  }
+
+  const surface = theme === 'light' ? LIGHT_SURFACE_REF : DARK_SURFACE_REF;
+  let textHex = baseHex;
+  if (getContrastRatio(accentRgb, surface) < 4.6) {
+    const hsv = hexToHsv(baseHex);
+    let solved = false;
+    if (theme === 'light') {
+      for (let step = 1; step <= 32; step++) {
+        const candV = Math.max(0.12, hsv.v * (1 - step * 0.025));
+        const candHex = hsvToHex(hsv.h, hsv.s, candV);
+        if (getContrastRatio(hexToRgb(candHex), surface) >= 4.6) {
+          textHex = candHex;
+          solved = true;
+          break;
+        }
+      }
+    } else {
+      for (let step = 1; step <= 16; step++) {
+        const candV = Math.min(1, hsv.v + (1 - hsv.v) * (step / 16));
+        const candHex = hsvToHex(hsv.h, hsv.s, candV);
+        if (getContrastRatio(hexToRgb(candHex), surface) >= 4.6) {
+          textHex = candHex;
+          solved = true;
+          break;
+        }
+      }
+      if (!solved) {
+        const liftedBase = hexToRgb(hsvToHex(hsv.h, hsv.s, 1));
+        for (let step = 1; step <= 24; step++) {
+          const t = step / 24;
+          const blended: RgbColor = {
+            r: Math.round(liftedBase.r + (255 - liftedBase.r) * t),
+            g: Math.round(liftedBase.g + (255 - liftedBase.g) * t),
+            b: Math.round(liftedBase.b + (255 - liftedBase.b) * t),
+          };
+          if (getContrastRatio(blended, surface) >= 4.6) {
+            textHex = rgbToHex(blended.r, blended.g, blended.b);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  return { fillRgbTuple, onFill, textHex };
+}
+
+/**
+ * Estimates perceived background luminance for multi-stop custom palettes
+ * so light gradients/meshes resolve to crisp dark typography.
+ */
+export function estimateCanvasLuminance(
+  baseHex: string,
+  secondaryHex: string,
+  blendStyle: string,
+  intensity: number,
+): number {
+  const baseL = getRelativeLuminance(baseHex);
+  if (blendStyle === 'mesh' || blendStyle === 'gradient') {
+    const secL = getRelativeLuminance(secondaryHex);
+    const weight = Math.max(0, Math.min(0.45, (Math.max(0, Math.min(100, intensity)) / 100) * 0.35));
+    return baseL * (1 - weight) + secL * weight;
+  }
+  return baseL;
+}

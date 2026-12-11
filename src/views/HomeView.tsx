@@ -245,7 +245,15 @@ export const HomeView: React.FC = () => {
                   <div
                     key={item.id}
                     className="home-playlist-row"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => void playTracks(favoriteAudioTracks, idx, false)}
+                    onKeyDown={(e) => {
+                      if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        void playTracks(favoriteAudioTracks, idx, false);
+                      }
+                    }}
                     onContextMenu={(e) => openContextMenu(e, item)}
                   >
                     <span className="home-row-idx">{idx + 1}</span>
@@ -294,7 +302,15 @@ export const HomeView: React.FC = () => {
                 <div
                   key={item.id}
                   className="glass-card glass-card-interactive media-card"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => void playTracks(featuredVideos, idx, true)}
+                  onKeyDown={(e) => {
+                    if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      void playTracks(featuredVideos, idx, true);
+                    }
+                  }}
                   onContextMenu={(e) => openContextMenu(e, item)}
                 >
                   <div className="media-card-art is-video">
@@ -311,6 +327,7 @@ export const HomeView: React.FC = () => {
                     <button
                       className={`card-fav-btn${isFav ? ' is-active' : ''}`}
                       title={isFav ? '取消精选收藏' : '设为精选收藏'}
+                      aria-label={isFav ? '取消精选收藏' : '设为精选收藏'}
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleFavorite(item.id);
@@ -358,7 +375,15 @@ export const HomeView: React.FC = () => {
                 <div
                   key={item.id}
                   className="glass-card glass-card-interactive media-card"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => void playTracks(recentItems, idx, true)}
+                  onKeyDown={(e) => {
+                    if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      void playTracks(recentItems, idx, true);
+                    }
+                  }}
                   onContextMenu={(e) => openContextMenu(e, item)}
                 >
                   <div className="media-card-art">

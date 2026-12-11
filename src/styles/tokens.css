@@ -39,11 +39,15 @@
   --glass-saturate: 185%;
 
   --text-primary: rgba(255, 255, 255, 0.94);
-  --text-secondary: rgba(235, 240, 255, 0.66);
-  --text-muted: rgba(220, 228, 248, 0.42);
+  --text-secondary: rgba(235, 240, 255, 0.68);
+  --text-muted: rgba(220, 228, 248, 0.58);
   --accent-rgb: var(--ambient-1);
+  --accent-fill-rgb: var(--accent-rgb);
+  --accent-on-fill: #ffffff;
+  --accent-text: var(--accent);
   --accent: rgb(var(--accent-rgb));
   --accent-soft: rgba(var(--accent-rgb), 0.18);
+  --glass-popover: rgba(18, 21, 31, 0.92);
   --danger: #ff5c6c;
   --success: #38d996;
 
@@ -71,12 +75,60 @@
   --glass-shadow: 0 12px 30px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.05);
 
   --text-primary: rgba(15, 23, 42, 0.94);
-  --text-secondary: rgba(30, 41, 59, 0.68);
-  --text-muted: rgba(51, 65, 85, 0.48);
+  --text-secondary: rgba(24, 34, 52, 0.78);
+  --text-muted: rgba(51, 65, 85, 0.74);
   --accent-soft: rgba(var(--accent-rgb), 0.14);
+  --glass-popover: rgba(255, 255, 255, 0.94);
 }
 
 [data-glass='lite'] {
   --glass-blur: 12px;
   --glass-saturate: 130%;
+}
+
+/* System accessibility media queries (Electron / Chromium desktop support) */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-sidebar: #141720;
+    --glass-stage: #10121a;
+    --glass-transport: #171b26;
+    --glass-popover: #1b202d;
+    --glass-surface: rgba(255, 255, 255, 0.08);
+    --glass-surface-strong: rgba(255, 255, 255, 0.14);
+    --glass-surface-hover: rgba(255, 255, 255, 0.16);
+    --glass-surface-active: rgba(255, 255, 255, 0.22);
+    --glass-blur: 0px;
+    --glass-saturate: 100%;
+  }
+
+  [data-theme='light'] {
+    --glass-sidebar: #edf0f7;
+    --glass-stage: #f4f6fb;
+    --glass-transport: #ffffff;
+    --glass-popover: #ffffff;
+    --glass-surface: #ffffff;
+    --glass-surface-strong: #f8fafc;
+    --glass-surface-hover: #f1f5f9;
+    --glass-surface-active: #e2e8f0;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --text-primary: #ffffff;
+    --text-secondary: rgba(244, 247, 255, 0.9);
+    --text-muted: rgba(226, 232, 248, 0.85);
+    --glass-border-top: rgba(255, 255, 255, 0.42);
+    --glass-border-side: rgba(255, 255, 255, 0.28);
+    --glass-border-bottom: rgba(255, 255, 255, 0.22);
+  }
+
+  [data-theme='light'] {
+    --text-primary: #000000;
+    --text-secondary: rgba(15, 23, 42, 0.9);
+    --text-muted: rgba(30, 41, 59, 0.86);
+    --glass-border-top: rgba(15, 23, 42, 0.36);
+    --glass-border-side: rgba(15, 23, 42, 0.28);
+    --glass-border-bottom: rgba(15, 23, 42, 0.24);
+  }
 }

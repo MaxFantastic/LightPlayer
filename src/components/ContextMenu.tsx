@@ -149,7 +149,7 @@ export const ContextMenu: React.FC = () => {
                 }}
               >
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{pl.name}</span>
-                {added && <span style={{ fontSize: 11, color: 'var(--accent)' }}>已添加</span>}
+                {added && <span style={{ fontSize: 11, color: 'var(--accent-text)' }}>已添加</span>}
               </button>
             );
           })}

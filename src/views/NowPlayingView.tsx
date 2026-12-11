@@ -367,8 +367,21 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({ onVideoActivityC
                     }}
                     data-distance={dist}
                     className={`lyric-line${isActive ? ' is-active' : ''}`}
+                    role={parsedLyrics.synced ? 'button' : undefined}
+                    tabIndex={parsedLyrics.synced ? 0 : undefined}
                     onClick={() => {
                       if (parsedLyrics.synced) {
+                        seek(Math.max(0, (line.timeMs - currentLyricOffsetMs) / 1000));
+                        setUserScrolling(false);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (
+                        parsedLyrics.synced &&
+                        e.target === e.currentTarget &&
+                        (e.key === 'Enter' || e.key === ' ')
+                      ) {
+                        e.preventDefault();
                         seek(Math.max(0, (line.timeMs - currentLyricOffsetMs) / 1000));
                         setUserScrolling(false);
                       }
